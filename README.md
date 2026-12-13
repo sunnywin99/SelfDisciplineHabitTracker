@@ -1,1 +1,121 @@
-# SelfDisciplineHabitTracker
+# 31天自律打卡本 · Self-Discipline Habit Tracker
+
+把紙本的「31天自律打卡本」搬到電腦和手機上：每個月一頁，左邊是習慣，右邊 1～31 號打勾、打叉、畫圓點或寫數字，最下面自動算出「總結完成」。
+
+- **網頁版**（`web/`）：手機、平板、電腦瀏覽器都能用，可加到主畫面，離線也能打卡
+- **桌面版**（`desktop/`）：Windows / macOS / Linux 應用程式（Electron），介面和網頁版一樣
+- **同步伺服器**（`server/`）：登入同一個帳號，所有裝置的打卡紀錄自動同步
+
+## 功能
+
+| | |
+|---|---|
+| 打卡記號 | ✓ 勾、✗ 叉、● 圓點（習慣的顏色）、數字/時間（如 `8:20`、`10`）、橡皮擦 |
+| 「筆」工具列 | 選好筆再點格子；「循環」模式每點一下依序切換 ✓ → ✗ → ● → 空白 |
+| 快速選單 | 格子上按右鍵（手機長按）直接選記號 |
+| 習慣 | 螢光筆顏色、排序、「下個月起停用」（舊紀錄保留）、刪除 |
+| 每月 | 每個習慣的「完成目標」、本月座右銘 |
+| 統計 | 今天完成、本月完成率、打卡次數、最長連續天數、每天的總結完成數（全部完成會變成綠色圓圈） |
+| 其他 | 5 種封面顏色、匯出/匯入備份、列印 |
+
+✓、● 和數字都算「完成」，✗ 算沒完成。
+
+## 快速開始（自己電腦試用）
+
+需要 [Node.js](https://nodejs.org/) 18 以上。
+
+```bash
+npm start
+```
+
+打開 <http://localhost:8787> 就是網頁版。不登入也能用（資料只存在這個瀏覽器）；按右上角「本機模式」→ 註冊帳號，就會開始同步。
+
+## 同步怎麼運作
+
+- 每台裝置都先把資料存在本機，**沒網路也能打卡**，連上後自動同步（修改後約 1 秒、每 30 秒、切回視窗時）。
+- 每一格都是獨立紀錄，兩台裝置改不同格子會自動合併；改到同一格時，以**最後修改的**為準。
+- 伺服器資料存在 `data/` 資料夾（`users.json` 是帳號、`u_*.json` 是每個人的打卡紀錄），密碼以 scrypt 雜湊保存。
+
+## 架設同步伺服器
+
+要讓手機、公司電腦、家裡電腦都能同步，伺服器必須放在它們都連得到的地方。任選一種：
+
+**A. Docker（任何 VPS、NAS、Zeabur、Fly.io、Railway…）**
+
+```bash
+docker build -t habit-tracker .
+```
+
+```bash
+docker run -d -p 8787:8787 -v habit-data:/data --name habit-tracker habit-tracker
+```
+
+> ⚠️ 一定要掛載 `/data` 為永久磁碟（volume），否則重新部署後資料會不見。有些免費主機的磁碟是暫時的，請確認。
+
+**B. 直接用 Node.js**
+
+```bash
+PORT=8787 DATA_DIR=/path/to/data node server/server.js
+```
+
+上線後請用 **HTTPS**（例如放在 Caddy / Nginx 後面，或使用平台內建的 HTTPS）。
+
+環境變數：
+
+| 名稱 | 預設 | 說明 |
+|---|---|---|
+| `PORT` | `8787` | 連接埠 |
+| `DATA_DIR` | `./data` | 資料存放位置 |
+| `ALLOW_REGISTER` | `true` | 自己的帳號都註冊好之後，可設成 `false` 關閉註冊 |
+
+伺服器同時提供網頁版，所以打開伺服器網址就能直接使用。
+
+## 桌面版
+
+開發時直接執行：
+
+```bash
+cd desktop && npm install && npm start
+```
+
+第一次開啟時，按右上角「本機模式」，填入**伺服器網址**和帳號密碼登入即可同步。
+
+### 產生安裝檔
+
+推送 `v` 開頭的標籤（例如 `v1.0.0`），GitHub Actions 會自動建置 Windows（`.exe` 安裝版與免安裝版）、macOS（`.dmg`）、Linux（`.AppImage`），並放到 GitHub Releases：
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+也可以在 GitHub 的 Actions 頁面手動執行「建置」，從該次執行的 Artifacts 下載。
+
+或在自己電腦上建置目前系統的版本：
+
+```bash
+cd desktop && npm run dist
+```
+
+> macOS 版沒有經過 Apple 簽章，第一次開啟請在 App 上按右鍵 →「打開」。
+
+## 專案結構
+
+```
+web/       網頁版（純 HTML/CSS/JS，不需編譯）
+  js/store.js   本機資料庫（localStorage，每筆紀錄帶修改時間）
+  js/sync.js    與伺服器同步
+  js/app.js     打卡本畫面與操作
+server/    同步伺服器（Node.js，無外部套件）
+desktop/   桌面版（Electron，載入 web/）
+test/      伺服器測試（npm test）
+```
+
+## API
+
+| 路徑 | 說明 |
+|---|---|
+| `POST /api/register` `{username, password}` | 註冊，回傳 `token` |
+| `POST /api/login` `{username, password}` | 登入，回傳 `token` |
+| `POST /api/sync` `{cursor, changes:[{k,v,u}]}` | 上傳修改並取得 `cursor` 之後的變更（需 `Authorization: Bearer <token>`） |
+| `POST /api/logout` | 讓目前的 token 失效 |
+| `GET /api/health` | 健康檢查 |

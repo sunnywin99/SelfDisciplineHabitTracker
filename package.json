@@ -1,0 +1,12 @@
+{
+  "name": "self-discipline-habit-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "31天自律打卡本：網頁版 + 桌面版 + 同步伺服器",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

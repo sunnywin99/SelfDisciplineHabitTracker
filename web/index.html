@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>31天自律打卡本</title>
+  <meta name="description" content="自律打卡本：每月 31 天習慣養成打卡，網頁與桌面版同步。">
+  <meta name="theme-color" content="#f7c6d3">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-cover="pink">
+  <header class="cover">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="17" r="11" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="52 8" />
+        <path d="M16 11v6.5l4 2.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+      <h1><span>自律</span><span class="sub">打卡本</span></h1>
+    </div>
+
+    <nav class="month-nav" aria-label="切換月份">
+      <button class="icon-btn" id="prevMonth" title="上個月" aria-label="上個月">‹</button>
+      <div class="month-label" id="monthLabel"></div>
+      <button class="icon-btn" id="nextMonth" title="下個月" aria-label="下個月">›</button>
+      <button class="chip" id="todayBtn">本月</button>
+    </nav>
+
+    <div class="actions">
+      <button class="sync-btn" id="syncBtn" title="同步設定">
+        <span class="sync-dot"></span><span id="syncText">本機模式</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" title="設定" aria-label="設定">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="paper">
+    <div class="paper-head">
+      <div class="summary" id="summary"></div>
+      <div class="toolbar" id="toolbar" role="toolbar" aria-label="打卡筆">
+        <span class="toolbar-label">筆：</span>
+        <button data-tool="cycle" class="tool active" title="點一下依序切換 ✓ → ✗ → ● → 空白">循環</button>
+        <button data-tool="v" class="tool" title="打勾"><span class="mk mk-v"></span></button>
+        <button data-tool="x" class="tool" title="打叉"><span class="mk mk-x"></span></button>
+        <button data-tool="o" class="tool" title="圓點"><span class="mk mk-o"></span></button>
+        <button data-tool="t" class="tool" title="寫數字或時間（例如 8:20、10）">12</button>
+        <button data-tool="e" class="tool" title="橡皮擦">擦</button>
+      </div>
+    </div>
+
+    <div class="sheet-wrap" id="sheetWrap">
+      <table class="sheet" id="sheet"></table>
+    </div>
+
+    <div class="empty" id="empty" hidden>
+      <p>這個月還沒有習慣喔！</p>
+      <div class="empty-actions">
+        <button class="btn primary" id="emptyAdd">＋ 新增習慣</button>
+        <button class="btn" id="emptySample">套用範例清單</button>
+        <button class="btn" id="emptyLogin">登入同步帳號</button>
+      </div>
+    </div>
+
+    <div class="below">
+      <button class="btn primary" id="addHabit">＋ 新增習慣</button>
+      <input class="motto" id="motto" maxlength="60" placeholder="每月31天　不放過每一天" aria-label="本月座右銘">
+    </div>
+    <p class="hint">小技巧：選好上方的「筆」再點格子；在格子上按右鍵（手機長按）可以直接選記號。點習慣名稱可以編輯。</p>
+  </main>
+
+  <!-- 習慣編輯 -->
+  <dialog id="habitDialog">
+    <form method="dialog" class="dlg">
+      <h2 id="habitDialogTitle">新增習慣</h2>
+      <label>名稱<input id="habitName" maxlength="30" required placeholder="例如：早起、背單字20個"></label>
+      <div class="field">
+        <span>螢光筆顏色</span>
+        <div class="swatches" id="habitColors"></div>
+      </div>
+      <div class="row-actions" id="habitExtra">
+        <button type="button" class="btn small" id="habitUp">上移</button>
+        <button type="button" class="btn small" id="habitDown">下移</button>
+        <button type="button" class="btn small" id="habitArchive" title="從下個月起不再顯示，舊紀錄會保留">下個月起停用</button>
+        <button type="button" class="btn small danger" id="habitDelete">刪除</button>
+      </div>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn" formnovalidate>取消</button>
+        <button value="ok" class="btn primary" id="habitSave">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 同步 -->
+  <dialog id="syncDialog">
+    <form method="dialog" class="dlg" id="syncForm">
+      <h2>同步帳號</h2>
+      <div id="syncLoggedIn" hidden>
+        <p>已登入：<b id="syncUser"></b></p>
+        <p class="muted">伺服器：<span id="syncServerShow"></span></p>
+        <p class="muted">上次同步：<span id="syncLast">—</span>　待上傳：<span id="syncPending">0</span> 筆</p>
+        <p class="error" id="syncErr2"></p>
+        <div class="dlg-actions">
+          <button type="button" class="btn danger" id="logoutBtn">登出</button>
+          <button type="button" class="btn" id="syncNow">立即同步</button>
+          <button value="close" class="btn primary">完成</button>
+        </div>
+      </div>
+      <div id="syncLoggedOut">
+        <p class="muted">登入後，網頁版、桌面版與其他裝置的打卡紀錄會自動同步。不登入也可以只在這台裝置使用。</p>
+        <label>伺服器網址<input id="syncServer" type="url" placeholder="https://你的伺服器" autocomplete="url"></label>
+        <label>帳號<input id="syncUsername" autocomplete="username" maxlength="40"></label>
+        <label>密碼<input id="syncPassword" type="password" autocomplete="current-password" minlength="6"></label>
+        <p class="error" id="syncErr"></p>
+        <div class="dlg-actions">
+          <button value="close" class="btn" formnovalidate>取消</button>
+          <button type="button" class="btn" id="registerBtn">註冊新帳號</button>
+          <button type="button" class="btn primary" id="loginBtn">登入</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 設定 -->
+  <dialog id="settingsDialog">
+    <form method="dialog" class="dlg">
+      <h2>設定</h2>
+      <div class="field">
+        <span>封面顏色</span>
+        <div class="covers" id="covers">
+          <button type="button" data-cover="pink" title="粉紅"></button>
+          <button type="button" data-cover="blue" title="天藍"></button>
+          <button type="button" data-cover="mint" title="薄荷"></button>
+          <button type="button" data-cover="lavender" title="薰衣草"></button>
+          <button type="button" data-cover="lemon" title="檸檬"></button>
+        </div>
+      </div>
+      <div class="field">
+        <span>已停用的習慣</span>
+        <ul class="archived" id="archivedList"></ul>
+      </div>
+      <div class="field">
+        <span>備份</span>
+        <div class="row-actions">
+          <button type="button" class="btn small" id="exportBtn">匯出備份</button>
+          <button type="button" class="btn small" id="importBtn">匯入備份</button>
+          <button type="button" class="btn small danger" id="wipeBtn">清除本機資料</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="dlg-actions">
+        <button value="close" class="btn primary">完成</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 格子選單 -->
+  <div class="popover" id="popover" hidden>
+    <div class="pop-marks">
+      <button data-set="v" title="打勾"><span class="mk mk-v"></span></button>
+      <button data-set="x" title="打叉"><span class="mk mk-x"></span></button>
+      <button data-set="o" title="圓點"><span class="mk mk-o"></span></button>
+      <button data-set="" title="清除">擦</button>
+    </div>
+    <form class="pop-text" id="popText">
+      <input id="popInput" maxlength="5" placeholder="8:20" aria-label="數字或時間">
+      <button class="btn small primary">寫上</button>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
