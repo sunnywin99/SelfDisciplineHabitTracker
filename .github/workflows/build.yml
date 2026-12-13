@@ -15,40 +15,50 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm test
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m unittest discover -s test -v
       - name: 檢查 gas/Index.html 是否已重新產生
         run: npm run build:gas && git diff --exit-code gas/Index.html
 
   desktop:
-    # 手動執行或推送 v* 標籤時，產生 Windows / macOS / Linux 安裝檔
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    # 用 Python（pywebview + PyInstaller）打包桌面版：Windows .exe、macOS .app
+    if: github.event_name != 'pull_request'
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            label: Windows
+          - os: macos-latest
+            label: macOS
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: desktop
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - run: npm ci
-      - run: npm run dist
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: desktop/requirements-build.txt
+      - run: pip install -r desktop/requirements-build.txt
+      - run: python -m unittest discover -s test -v
+      - run: python desktop/build.py
+      - name: 整理檔案（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item desktop/dist/HabitTracker.exe "out/自律打卡本-Windows.exe"
+      - name: 整理檔案（macOS）
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent desktop/dist/HabitTracker.app "out/自律打卡本-macOS.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: 自律打卡本-${{ runner.os }}
-          path: |
-            desktop/dist/*.exe
-            desktop/dist/*.dmg
-            desktop/dist/*.zip
-            desktop/dist/*.AppImage
+          name: 自律打卡本-${{ matrix.label }}
+          path: out/*
           if-no-files-found: error
 
   release:

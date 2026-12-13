@@ -197,7 +197,12 @@ input { font: inherit; color: inherit; }
   padding: 8px 4px; font-size: 15px; color: var(--text-ink); font-weight: 600; outline: none; text-align: right;
 }
 .motto::placeholder { color: #d9b9ad; }
-.hint { margin: 10px 2px 0; color: var(--muted); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 12px 2px 0; font-size: 13px; color: var(--ink); }
+.legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.legend .mk { width: 16px; height: 16px; --hc: #c25ee0; }
+.legend .legend-note { color: var(--muted); font-size: 12px; }
+.key-input { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font: 13px ui-monospace, Menlo, Consolas, monospace; margin-bottom: 6px; }
+.hint { margin: 6px 2px 0; color: var(--muted); font-size: 12px; }
 
 .empty { text-align: center; padding: 40px 10px 30px; border: 2px dashed var(--line); border-radius: 12px; }
 .empty p { font-size: 18px; margin: 0 0 16px; }

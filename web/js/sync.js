@@ -12,7 +12,10 @@
   const isHttp = /^https?:$/.test(location.protocol);
   // 以 Google Apps Script 網頁應用程式執行時：資料存到使用者自己的 Google 雲端硬碟
   const gas = typeof google !== 'undefined' && google.script && google.script.run ? google.script.run : null;
-  let ready = !gas; // Google 模式下，第一次從雲端讀完資料才算準備好
+  const desktop = !!window.HB_DESKTOP;
+  // Google 模式／桌面版：第一次讀完資料才算準備好（避免新裝置重複建立範例習慣）
+  let ready = !gas && !desktop;
+  const GAS_URL_RE = /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/;
 
   function gasCall(fn, ...args) {
     return new Promise((resolve, reject) => {
@@ -23,6 +26,7 @@
 
   function cfg() {
     if (gas) return { server: 'Google 雲端硬碟', token: 'google', username: S.meta.googleUser || '', cursor: S.meta.cursor || 0 };
+    if (desktop) return { server: 'Google 雲端硬碟', token: S.meta.gasKey ? 'desktop' : '', username: '', cursor: S.meta.cursor || 0 };
     return {
       server: (S.meta.server || (isHttp ? location.origin : '')).replace(/\/+$/, ''),
       token: S.meta.token || '',
@@ -39,6 +43,19 @@
   async function api(path, body, token) {
     if (gas) {
       const data = await gasCall('syncData', JSON.stringify(body || {}));
+      if (typeof data.now === 'number') S.setMeta({ clockOffset: Math.round(data.now - Date.now()) });
+      return data;
+    }
+    if (desktop) {
+      // 由 Python 送出 HTTPS 請求到 Apps Script「桌面版用」部署作業
+      const payload = JSON.stringify(Object.assign({ key: S.meta.gasKey }, body || {}));
+      const r = await window.pywebview.api.gas_post(S.meta.gasUrl, payload);
+      if (r.error) { const e = new Error(r.error); e.network = true; throw e; }
+      let data;
+      try { data = JSON.parse(r.text); } catch {
+        throw new Error('收到的不是打卡資料：請確認「桌面版用」部署作業的存取權是「任何人」，並已更新到最新程式');
+      }
+      if (data.error) { const e = new Error(data.error); e.status = data.status || 500; throw e; }
       if (typeof data.now === 'number') S.setMeta({ clockOffset: Math.round(data.now - Date.now()) });
       return data;
     }
@@ -62,7 +79,7 @@
 
   async function doSync() {
     const c = cfg();
-    if (!c.token) { setState('loggedout'); return; }
+    if (!c.token) { ready = true; setState('loggedout'); return; }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) { setState('offline'); return; }
     setState('syncing');
     try {
@@ -83,9 +100,9 @@
     } catch (e) {
       ready = true;
       if (e.status === 401) {
-        S.setMeta({ token: '', cursor: 0 });
+        S.setMeta(desktop ? { gasKey: '', cursor: 0 } : { token: '', cursor: 0 });
         setState('loggedout', e.message);
-      } else if (e instanceof TypeError || (gas && /network|網路|connect/i.test(e.message))) {
+      } else if (e instanceof TypeError || e.network || (gas && /network|網路|connect/i.test(e.message))) {
         setState('offline', '無法連線到伺服器');
       } else {
         setState('error', e.message);
@@ -104,6 +121,25 @@
 
   const Sync = {
     isHttp,
+    desktop,
+    desktopKey(regenerate) { return gasCall('getDesktopKey', !!regenerate); },
+    // 桌面版：輸入網址與連線碼後連線
+    async connectDesktop(url, key) {
+      url = String(url || '').trim();
+      key = String(key || '').trim();
+      if (!GAS_URL_RE.test(url)) throw new Error('網址應該像 https://script.google.com/macros/s/…/exec');
+      if (key.length < 16) throw new Error('請貼上完整的連線碼');
+      S.markAllPending(); // 本機已有的資料也一起上傳（較舊的不會蓋掉雲端）
+      S.setMeta({ gasUrl: url, gasKey: key, cursor: 0 });
+      await sync();
+      if (state !== 'ok') {
+        const msg = lastError || '連線失敗';
+        S.setMeta({ gasKey: '', cursor: 0 });
+        setState('loggedout', msg);
+        throw new Error(msg);
+      }
+    },
+    markHydrated() { if (!cfg().token) ready = true; },
     gas: !!gas,
     get ready() { return ready; },
     info() { return gasCall('getInfo'); },
@@ -129,6 +165,12 @@
       return res.username;
     },
     async logout(clearLocal) {
+      if (desktop) {
+        if (clearLocal) { const gasUrl = S.meta.gasUrl; S.clearAll(); if (gasUrl) S.setMeta({ gasUrl }); }
+        else S.setMeta({ gasKey: '', cursor: 0 });
+        setState('loggedout');
+        return;
+      }
       const c = cfg();
       try { if (c.token) await api('/api/logout', {}, c.token); } catch { /* 忽略 */ }
       if (clearLocal) {

@@ -153,7 +153,8 @@
     const hasHabits = habits.length > 0;
     $('sheetWrap').hidden = !hasHabits;
     $('empty').hidden = hasHabits;
-    $('emptyText').textContent = Y.ready ? '這個月還沒有習慣喔！' : '正在從 Google 雲端硬碟讀取資料…';
+    $('emptyText').textContent = Y.ready ? '這個月還沒有習慣喔！' : (Y.desktop && !Y.cfg().token ? '載入中…' : '正在從 Google 雲端硬碟讀取資料…');
+    $('emptyLogin').textContent = Y.desktop ? '連線 Google 雲端硬碟' : '登入同步帳號';
     $('emptyActions').hidden = !Y.ready;
     $('emptyLogin').hidden = Y.gas || !!Y.cfg().token;
     $('addHabit').hidden = !hasHabits;
@@ -274,7 +275,8 @@
     const btn = $('syncBtn');
     btn.dataset.state = c.token ? st : 'local';
     let text = c.token ? STATE_TEXT[st] || '已同步' : (S.meta.lastUser ? '未登入' : '本機模式');
-    if (Y.gas && st === 'ok') text = '已存到雲端';
+    if ((Y.gas || Y.desktop) && c.token && st === 'ok') text = '已存到雲端';
+    if (Y.desktop && !c.token) text = '未連線雲端';
     if (Y.gas && (st === 'idle' || st === 'loggedout')) text = '連線中…';
     if (c.token && st === 'ok' && S.pendingCount()) text = '待同步';
     $('syncText').textContent = text;
@@ -285,14 +287,19 @@
     const c = Y.cfg();
     const logged = !!c.token;
     $('syncLoggedIn').hidden = !logged;
-    $('syncLoggedOut').hidden = logged;
+    $('syncLoggedOut').hidden = logged || Y.desktop;
+    $('deskConnect').hidden = logged || !Y.desktop;
+    if (Y.desktop && !logged) $('syncTitle').textContent = '連線 Google 雲端硬碟';
     if (logged) {
       $('syncUser').textContent = c.username || '你的 Google 帳號';
       $('syncServerShow').textContent = c.server;
-      $('syncServerLine').hidden = Y.gas;
-      $('syncDriveLine').hidden = !Y.gas;
+      const cloud = Y.gas || Y.desktop;
+      $('syncServerLine').hidden = cloud;
+      $('syncDriveLine').hidden = !cloud;
+      $('syncUserLine').hidden = Y.desktop;
       $('logoutBtn').hidden = Y.gas;
-      $('syncTitle').textContent = Y.gas ? 'Google 雲端同步' : '同步帳號';
+      $('logoutBtn').textContent = Y.desktop ? '中斷連線' : '登出';
+      $('syncTitle').textContent = cloud ? 'Google 雲端同步' : '同步帳號';
       $('syncUserLabel').textContent = Y.gas ? 'Google 帳號：' : '已登入：';
       $('syncLast').textContent = S.meta.lastSync ? new Date(S.meta.lastSync).toLocaleString('zh-TW') : '—';
       $('syncPending').textContent = S.pendingCount();
@@ -313,6 +320,12 @@
     $('syncUsername').value = c.username || S.meta.lastUser || '';
     $('syncPassword').value = '';
     $('syncErr').textContent = '';
+    if (Y.desktop) {
+      $('deskUrl').value = S.meta.gasUrl || '';
+      $('deskKey').value = '';
+      $('deskErr').textContent = Y.state === 'loggedout' ? Y.lastError : '';
+      $('syncDriveLink').removeAttribute('href');
+    }
     fillSyncDialog();
     $('syncDialog').showModal();
   }
@@ -335,6 +348,9 @@
 
   // ---------- 設定 ----------
   function renderSettings() {
+    $('desktopKeyField').hidden = !Y.gas;
+    $('keyBox').hidden = true;
+    $('showKeyRow').hidden = false;
     const cover = S.get('s:cover') || 'pink';
     document.querySelectorAll('#covers button').forEach((b) => b.classList.toggle('on', b.dataset.cover === cover));
     const archived = allHabits().filter((h) => h.end);
@@ -504,6 +520,45 @@
     if (!wasReady && Y.ready) { wasReady = true; scrollToToday = true; render(); }
   });
 
+  // 桌面版：連線
+  $('deskConnectBtn').onclick = async () => {
+    const err = $('deskErr');
+    err.textContent = '連線中…';
+    $('deskConnectBtn').disabled = true;
+    try {
+      await Y.connectDesktop($('deskUrl').value, $('deskKey').value);
+      $('syncDialog').close();
+      toast('已連線，資料和網頁版同步');
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      $('deskConnectBtn').disabled = false;
+    }
+  };
+  $('deskKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('deskConnectBtn').click(); } });
+
+  // 網頁版：顯示桌面版連線碼
+  async function showKey(regenerate) {
+    try {
+      const r = await Y.desktopKey(regenerate);
+      $('keyInput').value = r.key;
+      $('keyBox').hidden = false;
+      $('showKeyRow').hidden = true;
+      if (regenerate) toast('已換新的連線碼，桌面版要重新輸入');
+    } catch (e) { ask('取得連線碼失敗：' + e.message, true); }
+  }
+  $('showKeyBtn').onclick = () => showKey(false);
+  $('regenKeyBtn').onclick = async () => {
+    if (await ask('換一組新的連線碼後，舊的會立刻失效，已連線的桌面版要重新輸入。確定嗎？')) showKey(true);
+  };
+  $('copyKeyBtn').onclick = async () => {
+    const input = $('keyInput');
+    input.select();
+    let ok = false;
+    try { await navigator.clipboard.writeText(input.value); ok = true; } catch { try { ok = document.execCommand('copy'); } catch { /* 無法複製 */ } }
+    toast(ok ? '已複製連線碼' : '請手動選取後複製');
+  };
+
   // 設定
   $('settingsBtn').onclick = () => { renderSettings(); $('settingsDialog').showModal(); };
   $('covers').addEventListener('click', (e) => {
@@ -520,6 +575,13 @@
     renderSettings();
   });
   $('exportBtn').onclick = async () => {
+    if (Y.desktop) {
+      const t0 = today();
+      const r = await window.pywebview.api.save_backup(JSON.stringify(S.exportAll(), null, 1), `自律打卡本備份-${t0.y}${pad(t0.m)}${pad(t0.d)}.json`);
+      if (r && r.error) ask('備份失敗：' + r.error, true);
+      else if (r && r.path) toast('已存成 ' + r.path);
+      return;
+    }
     if (Y.gas) {
       const t0 = today();
       toast('備份中…');
@@ -539,7 +601,17 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  $('importBtn').onclick = () => $('importFile').click();
+  $('importBtn').onclick = async () => {
+    if (!Y.desktop) { $('importFile').click(); return; }
+    const r = await window.pywebview.api.open_backup();
+    if (!r || r.cancelled) return;
+    if (r.error) { ask('匯入失敗：' + r.error, true); return; }
+    try {
+      const n = S.importAll(JSON.parse(r.text));
+      toast(`已匯入 ${n} 筆紀錄`);
+      renderSettings();
+    } catch (err) { ask('匯入失敗：' + err.message, true); }
+  };
   $('importFile').onchange = async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -551,6 +623,16 @@
     } catch (err) { ask('匯入失敗：' + err.message, true); }
   };
   $('wipeBtn').onclick = async () => {
+    if (Y.desktop && Y.cfg().token) {
+      if (!await ask('要清除這台電腦的資料，重新從 Google 雲端硬碟讀取嗎？\n（雲端上的資料不受影響）')) return;
+      const keep = { gasUrl: S.meta.gasUrl, gasKey: S.meta.gasKey };
+      S.clearAll();
+      S.setMeta(keep);
+      $('settingsDialog').close();
+      Y.sync();
+      toast('重新讀取中…');
+      return;
+    }
     if (Y.gas) {
       if (!await ask('要清除這台裝置的暫存，重新從 Google 雲端硬碟讀取資料嗎？\n（雲端上的資料不受影響）')) return;
       S.clearAll();
@@ -582,11 +664,35 @@
   // 讓其他分頁的修改也即時出現（同一個瀏覽器開多個分頁時）
   window.addEventListener('storage', (e) => { if (e.key === 'hb.records' || e.key === 'hb.pending') S.mergeFromStorage(); });
 
-  render();
-  renderSync();
-  Y.sync();
+  // 桌面版：連結用系統瀏覽器開
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="http"]');
+    if (!a || !Y.desktop || !window.pywebview) return;
+    e.preventDefault();
+    window.pywebview.api.open_url(a.href);
+  });
 
-  if ('serviceWorker' in navigator && Y.isHttp && !Y.gas) {
+  function start() {
+    render();
+    renderSync();
+    Y.sync();
+  }
+  if (Y.desktop) {
+    render(); // 先顯示「載入中…」
+    const boot = async () => {
+      let data = null;
+      try { const text = await window.pywebview.api.load(); data = text ? JSON.parse(text) : null; } catch (e) { console.error(e); }
+      S.hydrate(data, (text) => window.pywebview.api.save(text));
+      Y.markHydrated();
+      start();
+    };
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.load) boot();
+    else window.addEventListener('pywebviewready', boot, { once: true });
+  } else {
+    start();
+  }
+
+  if ('serviceWorker' in navigator && Y.isHttp && !Y.gas && !Y.desktop) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();

@@ -2,11 +2,15 @@
 // 這種格式讓多台裝置可以逐筆合併（最後修改者勝），離線時也能照常使用。
 (function () {
   'use strict';
+  // 桌面版（Python + pywebview）：資料由 Python 存到電腦裡的檔案
+  const DESKTOP = /HabitTrackerDesktop/.test(navigator.userAgent) || location.hash === '#desktop';
+  window.HB_DESKTOP = DESKTOP;
   const KEY_RECORDS = 'hb.records';
   const KEY_PENDING = 'hb.pending';
   const KEY_META = 'hb.meta';
 
   function load(key, fallback) {
+    if (DESKTOP) return fallback;
     try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : fallback; } catch { return fallback; }
   }
 
@@ -15,10 +19,14 @@
   const meta = load(KEY_META, {});
   const listeners = new Set();
   let saveTimer = null;
+  let persist = null; // 桌面版：把資料交給 Python 存檔
 
+  function snapshot() { return JSON.stringify({ records, pending: [...pending], meta }); }
   function saveNow() {
     clearTimeout(saveTimer);
     saveTimer = null;
+    if (persist) { try { persist(snapshot()); } catch (e) { console.error('儲存失敗', e); } return; }
+    if (DESKTOP) return; // 還沒從檔案載入前不要存
     try {
       localStorage.setItem(KEY_RECORDS, JSON.stringify(records));
       localStorage.setItem(KEY_PENDING, JSON.stringify([...pending]));
@@ -136,6 +144,19 @@
       for (const k in meta) delete meta[k];
       saveNow();
       emit('local');
+    },
+    // 桌面版：載入 Python 讀到的資料，之後的存檔都交給 persistFn
+    hydrate(data, persistFn) {
+      for (const k in records) delete records[k];
+      for (const k in meta) delete meta[k];
+      pending.clear();
+      if (data && typeof data.records === 'object') {
+        Object.assign(records, data.records);
+        (data.pending || []).forEach((k) => pending.add(k));
+        Object.assign(meta, data.meta || {});
+      }
+      persist = persistFn;
+      emit('remote');
     },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     flush: saveNow,

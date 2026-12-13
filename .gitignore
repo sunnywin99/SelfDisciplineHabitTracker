@@ -3,3 +3,5 @@ data/
 dist/
 *.tmp
 .DS_Store
+build-tmp/
+__pycache__/

@@ -69,6 +69,13 @@
       <button class="btn primary" id="addHabit">＋ 新增習慣</button>
       <input class="motto" id="motto" maxlength="60" placeholder="每月31天　不放過每一天" aria-label="本月座右銘">
     </div>
+    <p class="legend">
+      <span><span class="mk mk-v"></span>做到了</span>
+      <span><span class="mk mk-x"></span>沒做到</span>
+      <span><span class="mk mk-o"></span>做了一部分／特別標記</span>
+      <span><b class="mk-t">8:20</b>記下時間或數量</span>
+      <span class="legend-note">（✓、●、數字都算「完成」，✗ 不算）</span>
+    </p>
     <p class="hint">小技巧：選好上方的「筆」再點格子；在格子上按右鍵（手機長按）可以直接選記號。點習慣名稱可以編輯。</p>
   </main>
 
@@ -110,6 +117,16 @@
           <button value="close" class="btn primary">完成</button>
         </div>
       </div>
+      <div id="deskConnect" hidden>
+        <p class="muted">輸入 Apps Script「桌面版用」部署作業的網址，以及網頁版「設定 → 桌面版連線碼」，就會和網頁版用同一份 Google 雲端硬碟資料。</p>
+        <label>網址<input id="deskUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
+        <label>連線碼<input id="deskKey" autocomplete="off" spellcheck="false"></label>
+        <p class="error" id="deskErr"></p>
+        <div class="dlg-actions">
+          <button value="close" class="btn" formnovalidate>取消</button>
+          <button type="button" class="btn primary" id="deskConnectBtn">連線</button>
+        </div>
+      </div>
       <div id="syncLoggedOut">
         <p class="muted">登入後，網頁版、桌面版與其他裝置的打卡紀錄會自動同步。不登入也可以只在這台裝置使用。</p>
         <label>伺服器網址<input id="syncServer" type="url" placeholder="https://你的伺服器" autocomplete="url"></label>
@@ -142,6 +159,20 @@
       <div class="field">
         <span>已停用的習慣</span>
         <ul class="archived" id="archivedList"></ul>
+      </div>
+      <div class="field" id="desktopKeyField" hidden>
+        <span>桌面版連線碼</span>
+        <div class="row-actions" id="showKeyRow">
+          <button type="button" class="btn small" id="showKeyBtn">顯示連線碼</button>
+        </div>
+        <div id="keyBox" hidden>
+          <input id="keyInput" class="key-input" readonly>
+          <div class="row-actions">
+            <button type="button" class="btn small" id="copyKeyBtn">複製</button>
+            <button type="button" class="btn small danger" id="regenKeyBtn">換一組新的</button>
+          </div>
+          <p class="muted">在桌面版輸入「桌面版用」部署作業的網址和這組連線碼。請不要給別人；不小心外流就按「換一組新的」。</p>
+        </div>
       </div>
       <div class="field">
         <span>備份</span>
