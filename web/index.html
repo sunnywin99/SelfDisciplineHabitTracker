@@ -57,8 +57,8 @@
     </div>
 
     <div class="empty" id="empty" hidden>
-      <p>這個月還沒有習慣喔！</p>
-      <div class="empty-actions">
+      <p id="emptyText">這個月還沒有習慣喔！</p>
+      <div class="empty-actions" id="emptyActions">
         <button class="btn primary" id="emptyAdd">＋ 新增習慣</button>
         <button class="btn" id="emptySample">套用範例清單</button>
         <button class="btn" id="emptyLogin">登入同步帳號</button>
@@ -97,10 +97,11 @@
   <!-- 同步 -->
   <dialog id="syncDialog">
     <form method="dialog" class="dlg" id="syncForm">
-      <h2>同步帳號</h2>
+      <h2 id="syncTitle">同步帳號</h2>
       <div id="syncLoggedIn" hidden>
-        <p>已登入：<b id="syncUser"></b></p>
-        <p class="muted">伺服器：<span id="syncServerShow"></span></p>
+        <p id="syncUserLine"><span id="syncUserLabel">已登入：</span><b id="syncUser"></b></p>
+        <p class="muted" id="syncServerLine">伺服器：<span id="syncServerShow"></span></p>
+        <p class="muted" id="syncDriveLine" hidden>資料存在：<a id="syncDriveLink" target="_blank" rel="noopener">網頁應用程式(資料) / 自律打卡本</a></p>
         <p class="muted">上次同步：<span id="syncLast">—</span>　待上傳：<span id="syncPending">0</span> 筆</p>
         <p class="error" id="syncErr2"></p>
         <div class="dlg-actions">
@@ -170,6 +171,17 @@
       <button class="btn small primary">寫上</button>
     </form>
   </div>
+
+  <!-- 確認視窗（取代瀏覽器的 confirm/alert） -->
+  <dialog id="askDialog">
+    <form method="dialog" class="dlg">
+      <p id="askText" class="ask-text"></p>
+      <div class="dlg-actions">
+        <button value="no" class="btn" id="askNo">取消</button>
+        <button value="yes" class="btn primary" id="askYes">確定</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toast" id="toast" hidden></div>
 

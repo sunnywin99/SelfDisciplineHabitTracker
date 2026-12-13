@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>31天自律打卡本</title>
+  <meta name="description" content="自律打卡本：每月 31 天習慣養成打卡，網頁與桌面版同步。">
+  <meta name="theme-color" content="#f7c6d3">
+  <style>
+/* 自律打卡本 */
+:root {
+  --cover: #f7c6d3;
+  --cover-deep: #e98fa9;
+  --cover-ink: #8a3550;
+  --paper: #fffdf8;
+  --line: #e4e1da;
+  --line-strong: #b9b4aa;
+  --ink: #34302b;
+  --muted: #8c867c;
+  --check: #22b14c;
+  --cross: #e5383b;
+  --text-ink: #e0603a;
+  --today: rgba(255, 214, 90, .28);
+  --weekend: rgba(140, 180, 255, .07);
+  --cell: 30px;
+  --name-w: 150px;
+  --radius: 14px;
+  font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Heiti TC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+}
+body[data-cover="blue"] { --cover: #bfe0f5; --cover-deep: #6fb2df; --cover-ink: #275b80; }
+body[data-cover="mint"] { --cover: #bfe9d9; --cover-deep: #5fc29c; --cover-ink: #23664c; }
+body[data-cover="lavender"] { --cover: #d9cdf3; --cover-deep: #9b83d9; --cover-ink: #4d3a85; }
+body[data-cover="lemon"] { --cover: #f6e7a8; --cover-deep: #e0bd3f; --cover-ink: #75601a; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background:
+    radial-gradient(circle at 15% 10%, rgba(255,255,255,.55), transparent 40%),
+    linear-gradient(160deg, var(--cover), color-mix(in srgb, var(--cover) 70%, #fff));
+  background-attachment: fixed;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 24px max(12px, env(safe-area-inset-left));
+  transition: background .3s;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ---------- 封面列 ---------- */
+.cover {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  max-width: 1400px; margin: 0 auto 12px; padding: 4px 6px;
+}
+.brand { display: flex; align-items: center; gap: 8px; color: var(--cover-ink); }
+.logo { width: 34px; height: 34px; color: var(--cover-deep); }
+.brand h1 { margin: 0; font-size: 22px; letter-spacing: 2px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; }
+.brand .sub { font-weight: 700; }
+
+.month-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; margin-right: auto; }
+.month-label {
+  display: flex; align-items: baseline; gap: 4px; min-width: 140px; justify-content: center;
+  background: rgba(255,255,255,.75); border-radius: 999px; padding: 4px 18px;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.05);
+}
+.ml-y { font-size: 14px; color: var(--muted); margin-right: 4px; }
+.ml-m { font-size: 26px; font-weight: 800; color: var(--cover-ink); line-height: 1.1; }
+.ml-u { font-size: 14px; font-weight: 700; color: var(--cover-ink); }
+.icon-btn {
+  width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(255,255,255,.7); font-size: 22px; line-height: 1; color: var(--cover-ink);
+}
+.icon-btn:hover { background: #fff; }
+.chip {
+  border: 0; border-radius: 999px; padding: 7px 14px; background: var(--cover-deep); color: #fff; font-weight: 700; font-size: 14px;
+}
+.actions { display: flex; align-items: center; gap: 8px; }
+.sync-btn {
+  display: flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 8px 14px;
+  background: rgba(255,255,255,.75); font-size: 14px; color: var(--cover-ink); font-weight: 600;
+}
+.sync-dot { width: 9px; height: 9px; border-radius: 50%; background: #b8b2a7; }
+.sync-btn[data-state="ok"] .sync-dot { background: #2ebd63; }
+.sync-btn[data-state="syncing"] .sync-dot { background: #f2b630; animation: pulse 1s infinite; }
+.sync-btn[data-state="offline"] .sync-dot { background: #f08c2e; }
+.sync-btn[data-state="error"] .sync-dot, .sync-btn[data-state="loggedout"] .sync-dot { background: #e5383b; }
+@keyframes pulse { 50% { opacity: .3; } }
+
+/* ---------- 紙張 ---------- */
+.paper {
+  max-width: 1400px; margin: 0 auto; background: var(--paper); border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 12px 40px rgba(60, 30, 40, .15), 0 0 0 6px rgba(255,255,255,.45);
+  padding: 16px 16px 18px; position: relative;
+}
+.paper-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.summary { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat {
+  display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: 6px 12px;
+  border-radius: 12px; background: color-mix(in srgb, var(--cover) 35%, #fff);
+}
+.stat b { font-size: 20px; color: var(--cover-ink); line-height: 1.2; }
+.stat b small { font-size: 12px; margin-left: 1px; }
+.stat span { font-size: 11px; color: var(--muted); }
+
+.toolbar {
+  margin-left: auto; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px;
+  background: #f4f1ea;
+}
+.toolbar-label { font-size: 13px; color: var(--muted); padding: 0 4px 0 6px; }
+.tool {
+  min-width: 38px; height: 34px; border: 0; border-radius: 9px; background: transparent; font-size: 13px; font-weight: 700;
+  display: grid; place-items: center; padding: 0 8px; color: var(--ink);
+}
+.tool:hover { background: #fff; }
+.tool.active { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12), inset 0 -3px 0 var(--cover-deep); }
+
+/* ---------- 表格 ---------- */
+.sheet-wrap {
+  overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+  border: 1.5px solid var(--line-strong); border-radius: 8px; background: #fff;
+}
+.sheet { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; user-select: none; -webkit-user-select: none; }
+.sheet th, .sheet td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; text-align: center; }
+.sheet thead th { background: #fbfaf7; font-weight: 600; color: var(--muted); }
+.sheet .corner {
+  position: sticky; left: 0; z-index: 3; width: var(--name-w); min-width: var(--name-w); text-align: left; padding: 4px 8px;
+  border-right: 1.5px solid var(--line-strong); vertical-align: bottom;
+}
+.corner .ht { display: block; font-size: 10px; color: var(--muted); font-weight: 500; letter-spacing: .5px; }
+.corner .todo { font-size: 14px; font-weight: 700; color: var(--ink); }
+.sheet th.wd { font-size: 11px; height: 20px; font-weight: 500; }
+.sheet th.dn { font-size: 12px; height: 22px; color: var(--ink); border-bottom: 1.5px solid var(--line-strong); }
+.sheet .wd.weekend, .sheet .dn.weekend { color: #d0566f; }
+.sheet .wk-end { border-right: 1.5px solid var(--line-strong) !important; }
+.sheet .weekend { background-color: var(--weekend); }
+.sheet thead .today { background: var(--cover-deep); color: #fff !important; }
+.sheet thead th.dn.today { border-radius: 0; font-weight: 800; }
+.sheet td.today { background-color: var(--today); }
+
+.sheet th.name {
+  position: sticky; left: 0; z-index: 2; background: #fff; text-align: left; padding: 0 6px 0 4px;
+  width: var(--name-w); min-width: var(--name-w); max-width: var(--name-w); border-right: 1.5px solid var(--line-strong);
+  font-weight: 500;
+}
+.name .idx { display: inline-block; width: 16px; font-size: 10px; color: var(--muted); vertical-align: top; }
+.hname {
+  border: 0; background: none; padding: 4px 0; font-size: 15px; max-width: calc(100% - 20px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; vertical-align: middle;
+}
+.hl {
+  background: linear-gradient(transparent 52%, color-mix(in srgb, var(--hc) 75%, transparent) 52%, color-mix(in srgb, var(--hc) 75%, transparent) 92%, transparent 92%);
+  padding: 0 3px; border-radius: 2px;
+}
+.hname:hover .hl { box-shadow: 0 1px 0 var(--ink); }
+
+.sheet td.cell {
+  width: var(--cell); min-width: var(--cell); height: 36px; cursor: pointer; position: relative;
+  transition: background-color .12s;
+}
+@media (hover: hover) {
+  .sheet td.cell:hover { background-color: color-mix(in srgb, var(--hc) 22%, transparent); }
+}
+.sheet td.cell.future { background-image: none; }
+.sheet td.cell.future .mk { opacity: .55; }
+.sheet td.cell.picking { outline: 2px solid var(--cover-deep); outline-offset: -2px; }
+
+/* 記號 */
+.mk { display: inline-block; width: 20px; height: 20px; vertical-align: middle; }
+.mk-v {
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.6 10.6c1.5 1.2 2.8 2.6 4.1 4.3C10 10.6 12.9 7 16.6 4.2' fill='none' stroke='%2322b14c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.mk-x {
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 4.6c3.6 3.4 6.6 7 10 11M15.2 4.4C11.6 7.8 8.6 11.6 4.8 15.4' fill='none' stroke='%23e5383b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.mk-o { position: relative; }
+.mk-o::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 50%;
+  background: color-mix(in srgb, var(--hc, #c25ee0) 85%, #000 15%);
+}
+.toolbar .mk-o, .popover .mk-o { --hc: #c25ee0; }
+.mk-t { font-size: 11px; font-weight: 800; color: var(--text-ink); letter-spacing: -.5px; white-space: nowrap; }
+
+.sheet td.done { min-width: 58px; padding: 0 6px; font-size: 13px; border-left: 1.5px solid var(--line-strong); }
+.done b { display: block; color: var(--cover-ink); }
+.done .bar { display: block; height: 4px; border-radius: 2px; background: #efece6; overflow: hidden; margin-top: 2px; }
+.done .bar i { display: block; height: 100%; background: var(--hc, var(--cover-deep)); }
+.sheet th.done-h, .sheet th.goal-h { font-size: 12px; color: var(--ink); padding: 0 6px; }
+.sheet th.done-h { border-left: 1.5px solid var(--line-strong); }
+.sheet td.goal-c { min-width: 120px; }
+.goal {
+  width: 100%; border: 0; background: transparent; padding: 6px 8px; font-size: 13px; color: #4b6fc4;
+  font-weight: 600; outline: none;
+}
+.goal:focus { background: #f6f8ff; }
+.goal::placeholder { color: #d4d0c8; font-weight: 400; }
+
+.sheet tfoot th, .sheet tfoot td { border-bottom: 0; border-top: 1.5px solid var(--line-strong); height: 34px; }
+.sum-name { font-size: 14px; color: var(--ink); padding-left: 22px !important; font-weight: 700 !important; }
+.sheet td.sum { font-size: 12px; font-weight: 800; color: var(--text-ink); }
+.sheet td.sum.perfect { color: #fff; background: radial-gradient(circle, var(--check) 0 11px, transparent 12px); }
+
+/* ---------- 下方 ---------- */
+.below { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.motto {
+  flex: 1; min-width: 200px; border: 0; border-bottom: 1.5px dashed var(--line-strong); background: transparent;
+  padding: 8px 4px; font-size: 15px; color: var(--text-ink); font-weight: 600; outline: none; text-align: right;
+}
+.motto::placeholder { color: #d9b9ad; }
+.hint { margin: 10px 2px 0; color: var(--muted); font-size: 12px; }
+
+.empty { text-align: center; padding: 40px 10px 30px; border: 2px dashed var(--line); border-radius: 12px; }
+.empty p { font-size: 18px; margin: 0 0 16px; }
+.empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+.btn {
+  border: 1.5px solid var(--line-strong); background: #fff; border-radius: 10px; padding: 8px 14px; font-size: 14px; font-weight: 600;
+}
+.btn:hover { background: #faf8f3; }
+.btn.primary { background: var(--cover-deep); border-color: var(--cover-deep); color: #fff; }
+.btn.primary:hover { filter: brightness(1.05); }
+.btn.danger { color: #c62f3c; border-color: #efb6bb; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+
+/* ---------- 對話框 ---------- */
+dialog {
+  border: 0; border-radius: 18px; padding: 0; width: min(420px, calc(100vw - 24px));
+  box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--ink);
+}
+dialog::backdrop { background: rgba(40, 25, 30, .35); }
+.dlg { padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+.dlg h2 { margin: 0 0 4px; font-size: 19px; color: var(--cover-ink); }
+.dlg label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.dlg input:not([type=file]) {
+  border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 15px; color: var(--ink); outline: none;
+}
+.dlg input:focus { border-color: var(--cover-deep); }
+.dlg p { margin: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.muted { color: var(--muted); font-size: 13px; }
+.muted a { color: var(--cover-ink); }
+.ask-text { white-space: pre-line; font-size: 15px; line-height: 1.6; color: var(--ink); }
+.error { color: #c62f3c; font-size: 13px; min-height: 1em; }
+.swatches, .covers { display: flex; gap: 8px; flex-wrap: wrap; }
+.sw { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1.5px var(--line); }
+.sw.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.covers button { width: 40px; height: 30px; border-radius: 8px; border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--line); }
+.covers button.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.covers [data-cover="pink"] { background: #f7c6d3; }
+.covers [data-cover="blue"] { background: #bfe0f5; }
+.covers [data-cover="mint"] { background: #bfe9d9; }
+.covers [data-cover="lavender"] { background: #d9cdf3; }
+.covers [data-cover="lemon"] { background: #f6e7a8; }
+.archived { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
+.archived li { display: flex; align-items: center; gap: 6px; }
+.archived li .btn { margin-left: auto; }
+.archived .hl { font-size: 14px; }
+
+/* ---------- 格子選單 ---------- */
+.popover {
+  position: fixed; z-index: 50; background: #fff; border-radius: 14px; padding: 8px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 8px;
+}
+.pop-marks { display: flex; gap: 4px; }
+.pop-marks button {
+  width: 42px; height: 40px; border: 0; border-radius: 10px; background: #f4f1ea; display: grid; place-items: center;
+  font-weight: 700; font-size: 13px;
+}
+.pop-marks button:hover { background: #ebe6db; }
+.pop-text { display: flex; gap: 4px; }
+.pop-text input { width: 100px; border: 1.5px solid var(--line); border-radius: 9px; padding: 5px 8px; font-size: 14px; outline: none; }
+.pop-text input:focus { border-color: var(--cover-deep); }
+
+.toast {
+  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  background: rgba(40, 32, 30, .9); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px;
+  max-width: calc(100vw - 32px); width: max-content; text-align: center;
+}
+
+/* ---------- 手機 ---------- */
+@media (max-width: 720px) {
+  :root { --cell: 32px; --name-w: 104px; }
+  body { padding-left: 6px; padding-right: 6px; }
+  .cover { gap: 8px; }
+  .brand h1 { font-size: 18px; }
+  .month-nav { order: 3; width: 100%; justify-content: center; }
+  .actions { margin-left: auto; }
+  .paper { padding: 10px 8px 14px; border-radius: 12px; }
+  .toolbar { margin-left: 0; width: 100%; justify-content: space-between; }
+  .toolbar-label { display: none; }
+  .tool { flex: 1; }
+  .hname { font-size: 13px; }
+  .stat { min-width: 0; flex: 1; padding: 5px 6px; }
+  .summary { width: 100%; }
+}
+
+@media print {
+  body { background: #fff; padding: 0; }
+  .cover .actions, .toolbar, .below .btn, .hint, .month-nav button { display: none !important; }
+  .paper { box-shadow: none; }
+  .sheet-wrap { overflow: visible; }
+}
+
+</style>
+</head>
+<body data-cover="pink">
+  <header class="cover">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="17" r="11" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="52 8" />
+        <path d="M16 11v6.5l4 2.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+      <h1><span>自律</span><span class="sub">打卡本</span></h1>
+    </div>
+
+    <nav class="month-nav" aria-label="切換月份">
+      <button class="icon-btn" id="prevMonth" title="上個月" aria-label="上個月">‹</button>
+      <div class="month-label" id="monthLabel"></div>
+      <button class="icon-btn" id="nextMonth" title="下個月" aria-label="下個月">›</button>
+      <button class="chip" id="todayBtn">本月</button>
+    </nav>
+
+    <div class="actions">
+      <button class="sync-btn" id="syncBtn" title="同步設定">
+        <span class="sync-dot"></span><span id="syncText">本機模式</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" title="設定" aria-label="設定">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="paper">
+    <div class="paper-head">
+      <div class="summary" id="summary"></div>
+      <div class="toolbar" id="toolbar" role="toolbar" aria-label="打卡筆">
+        <span class="toolbar-label">筆：</span>
+        <button data-tool="cycle" class="tool active" title="點一下依序切換 ✓ → ✗ → ● → 空白">循環</button>
+        <button data-tool="v" class="tool" title="打勾"><span class="mk mk-v"></span></button>
+        <button data-tool="x" class="tool" title="打叉"><span class="mk mk-x"></span></button>
+        <button data-tool="o" class="tool" title="圓點"><span class="mk mk-o"></span></button>
+        <button data-tool="t" class="tool" title="寫數字或時間（例如 8:20、10）">12</button>
+        <button data-tool="e" class="tool" title="橡皮擦">擦</button>
+      </div>
+    </div>
+
+    <div class="sheet-wrap" id="sheetWrap">
+      <table class="sheet" id="sheet"></table>
+    </div>
+
+    <div class="empty" id="empty" hidden>
+      <p id="emptyText">這個月還沒有習慣喔！</p>
+      <div class="empty-actions" id="emptyActions">
+        <button class="btn primary" id="emptyAdd">＋ 新增習慣</button>
+        <button class="btn" id="emptySample">套用範例清單</button>
+        <button class="btn" id="emptyLogin">登入同步帳號</button>
+      </div>
+    </div>
+
+    <div class="below">
+      <button class="btn primary" id="addHabit">＋ 新增習慣</button>
+      <input class="motto" id="motto" maxlength="60" placeholder="每月31天　不放過每一天" aria-label="本月座右銘">
+    </div>
+    <p class="hint">小技巧：選好上方的「筆」再點格子；在格子上按右鍵（手機長按）可以直接選記號。點習慣名稱可以編輯。</p>
+  </main>
+
+  <!-- 習慣編輯 -->
+  <dialog id="habitDialog">
+    <form method="dialog" class="dlg">
+      <h2 id="habitDialogTitle">新增習慣</h2>
+      <label>名稱<input id="habitName" maxlength="30" required placeholder="例如：早起、背單字20個"></label>
+      <div class="field">
+        <span>螢光筆顏色</span>
+        <div class="swatches" id="habitColors"></div>
+      </div>
+      <div class="row-actions" id="habitExtra">
+        <button type="button" class="btn small" id="habitUp">上移</button>
+        <button type="button" class="btn small" id="habitDown">下移</button>
+        <button type="button" class="btn small" id="habitArchive" title="從下個月起不再顯示，舊紀錄會保留">下個月起停用</button>
+        <button type="button" class="btn small danger" id="habitDelete">刪除</button>
+      </div>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn" formnovalidate>取消</button>
+        <button value="ok" class="btn primary" id="habitSave">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 同步 -->
+  <dialog id="syncDialog">
+    <form method="dialog" class="dlg" id="syncForm">
+      <h2 id="syncTitle">同步帳號</h2>
+      <div id="syncLoggedIn" hidden>
+        <p id="syncUserLine"><span id="syncUserLabel">已登入：</span><b id="syncUser"></b></p>
+        <p class="muted" id="syncServerLine">伺服器：<span id="syncServerShow"></span></p>
+        <p class="muted" id="syncDriveLine" hidden>資料存在：<a id="syncDriveLink" target="_blank" rel="noopener">網頁應用程式(資料) / 自律打卡本</a></p>
+        <p class="muted">上次同步：<span id="syncLast">—</span>　待上傳：<span id="syncPending">0</span> 筆</p>
+        <p class="error" id="syncErr2"></p>
+        <div class="dlg-actions">
+          <button type="button" class="btn danger" id="logoutBtn">登出</button>
+          <button type="button" class="btn" id="syncNow">立即同步</button>
+          <button value="close" class="btn primary">完成</button>
+        </div>
+      </div>
+      <div id="syncLoggedOut">
+        <p class="muted">登入後，網頁版、桌面版與其他裝置的打卡紀錄會自動同步。不登入也可以只在這台裝置使用。</p>
+        <label>伺服器網址<input id="syncServer" type="url" placeholder="https://你的伺服器" autocomplete="url"></label>
+        <label>帳號<input id="syncUsername" autocomplete="username" maxlength="40"></label>
+        <label>密碼<input id="syncPassword" type="password" autocomplete="current-password" minlength="6"></label>
+        <p class="error" id="syncErr"></p>
+        <div class="dlg-actions">
+          <button value="close" class="btn" formnovalidate>取消</button>
+          <button type="button" class="btn" id="registerBtn">註冊新帳號</button>
+          <button type="button" class="btn primary" id="loginBtn">登入</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 設定 -->
+  <dialog id="settingsDialog">
+    <form method="dialog" class="dlg">
+      <h2>設定</h2>
+      <div class="field">
+        <span>封面顏色</span>
+        <div class="covers" id="covers">
+          <button type="button" data-cover="pink" title="粉紅"></button>
+          <button type="button" data-cover="blue" title="天藍"></button>
+          <button type="button" data-cover="mint" title="薄荷"></button>
+          <button type="button" data-cover="lavender" title="薰衣草"></button>
+          <button type="button" data-cover="lemon" title="檸檬"></button>
+        </div>
+      </div>
+      <div class="field">
+        <span>已停用的習慣</span>
+        <ul class="archived" id="archivedList"></ul>
+      </div>
+      <div class="field">
+        <span>備份</span>
+        <div class="row-actions">
+          <button type="button" class="btn small" id="exportBtn">匯出備份</button>
+          <button type="button" class="btn small" id="importBtn">匯入備份</button>
+          <button type="button" class="btn small danger" id="wipeBtn">清除本機資料</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="dlg-actions">
+        <button value="close" class="btn primary">完成</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 格子選單 -->
+  <div class="popover" id="popover" hidden>
+    <div class="pop-marks">
+      <button data-set="v" title="打勾"><span class="mk mk-v"></span></button>
+      <button data-set="x" title="打叉"><span class="mk mk-x"></span></button>
+      <button data-set="o" title="圓點"><span class="mk mk-o"></span></button>
+      <button data-set="" title="清除">擦</button>
+    </div>
+    <form class="pop-text" id="popText">
+      <input id="popInput" maxlength="5" placeholder="8:20" aria-label="數字或時間">
+      <button class="btn small primary">寫上</button>
+    </form>
+  </div>
+
+  <!-- 確認視窗（取代瀏覽器的 confirm/alert） -->
+  <dialog id="askDialog">
+    <form method="dialog" class="dlg">
+      <p id="askText" class="ask-text"></p>
+      <div class="dlg-actions">
+        <button value="no" class="btn" id="askNo">取消</button>
+        <button value="yes" class="btn primary" id="askYes">確定</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script>
+// 本機資料庫：所有資料都是「key → {v, u}」的紀錄，u 是修改時間（毫秒）。
+// 這種格式讓多台裝置可以逐筆合併（最後修改者勝），離線時也能照常使用。
+(function () {
+  'use strict';
+  const KEY_RECORDS = 'hb.records';
+  const KEY_PENDING = 'hb.pending';
+  const KEY_META = 'hb.meta';
+
+  function load(key, fallback) {
+    try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : fallback; } catch { return fallback; }
+  }
+
+  const records = load(KEY_RECORDS, {});
+  const pending = new Set(load(KEY_PENDING, []));
+  const meta = load(KEY_META, {});
+  const listeners = new Set();
+  let saveTimer = null;
+
+  function saveNow() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    try {
+      localStorage.setItem(KEY_RECORDS, JSON.stringify(records));
+      localStorage.setItem(KEY_PENDING, JSON.stringify([...pending]));
+      localStorage.setItem(KEY_META, JSON.stringify(meta));
+    } catch (e) {
+      console.error('儲存失敗', e);
+    }
+  }
+  function save() {
+    if (!saveTimer) saveTimer = setTimeout(saveNow, 150);
+  }
+  window.addEventListener('beforeunload', saveNow);
+  window.addEventListener('pagehide', saveNow);
+
+  function emit(source) { listeners.forEach((fn) => fn(source)); }
+
+  // 與伺服器相同的比較規則
+  function wins(a, b) {
+    if (!b) return true;
+    if (a.u !== b.u) return a.u > b.u;
+    return JSON.stringify(a.v) > JSON.stringify(b.v);
+  }
+
+  function now() { return Date.now() + (meta.clockOffset || 0); }
+
+  const Store = {
+    get(k) { const r = records[k]; return r ? r.v : null; },
+    set(k, v) {
+      if (v === undefined || v === '') v = null;
+      const cur = records[k];
+      if (cur && JSON.stringify(cur.v) === JSON.stringify(v)) return;
+      if (!cur && v === null) return;
+      let u = now();
+      if (cur && u <= cur.u) u = cur.u + 1;
+      records[k] = { v, u };
+      pending.add(k);
+      save();
+      emit('local');
+    },
+    // 以 prefix 列出 [key, value]（略過已刪除）
+    entries(prefix) {
+      const out = [];
+      for (const k in records) {
+        if (k.startsWith(prefix) && records[k].v !== null) out.push([k, records[k].v]);
+      }
+      return out;
+    },
+    // 同步用
+    pendingChanges(limit) {
+      const out = [];
+      for (const k of pending) {
+        const r = records[k];
+        if (r) out.push({ k, v: r.v, u: r.u });
+        else pending.delete(k);
+        if (out.length >= limit) break;
+      }
+      return out;
+    },
+    markSynced(sent) {
+      for (const c of sent) {
+        const r = records[c.k];
+        if (!r || r.u === c.u) pending.delete(c.k);
+      }
+      save();
+    },
+    applyRemote(changes) {
+      let changed = 0;
+      for (const c of changes) {
+        const cur = records[c.k];
+        if (wins(c, cur)) {
+          records[c.k] = { v: c.v, u: c.u };
+          pending.delete(c.k);
+          changed++;
+        }
+      }
+      if (changed) { save(); emit('remote'); }
+      return changed;
+    },
+    // 同一個瀏覽器開了多個分頁：把其他分頁寫入的資料合併進來
+    mergeFromStorage() {
+      const other = load(KEY_RECORDS, {});
+      const otherPending = new Set(load(KEY_PENDING, []));
+      let changed = 0;
+      for (const k in other) {
+        const r = other[k];
+        if (wins(r, records[k])) {
+          records[k] = { v: r.v, u: r.u };
+          if (otherPending.has(k)) pending.add(k); else pending.delete(k);
+          changed++;
+        }
+      }
+      if (changed) { save(); emit('remote'); }
+    },
+    markAllPending() { for (const k in records) pending.add(k); save(); },
+    pendingCount() { return pending.size; },
+    meta,
+    setMeta(patch) { Object.assign(meta, patch); save(); },
+    isEmpty() { return Object.keys(records).length === 0; },
+    exportAll() { return { app: 'habit-tracker', version: 1, exported: new Date().toISOString(), records }; },
+    importAll(data) {
+      if (!data || typeof data.records !== 'object') throw new Error('檔案格式不正確');
+      const list = Object.entries(data.records).map(([k, r]) => ({ k, v: r.v, u: r.u }));
+      let n = 0;
+      for (const c of list) {
+        if (typeof c.u !== 'number') continue;
+        if (wins(c, records[c.k])) { records[c.k] = { v: c.v, u: c.u }; pending.add(c.k); n++; }
+      }
+      save();
+      emit('local');
+      return n;
+    },
+    clearAll() {
+      for (const k in records) delete records[k];
+      pending.clear();
+      for (const k in meta) delete meta[k];
+      saveNow();
+      emit('local');
+    },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    flush: saveNow,
+  };
+
+  window.Store = Store;
+})();
+
+</script>
+  <script>
+// 同步：把本機待上傳的紀錄送到伺服器，並下載其他裝置的修改。
+(function () {
+  'use strict';
+  const S = window.Store;
+  const listeners = new Set();
+  let state = 'idle'; // idle | syncing | ok | offline | error | loggedout
+  let lastError = '';
+  let running = null;
+  let again = false;
+  let debounce = null;
+
+  const isHttp = /^https?:$/.test(location.protocol);
+  // 以 Google Apps Script 網頁應用程式執行時：資料存到使用者自己的 Google 雲端硬碟
+  const gas = typeof google !== 'undefined' && google.script && google.script.run ? google.script.run : null;
+  let ready = !gas; // Google 模式下，第一次從雲端讀完資料才算準備好
+
+  function gasCall(fn, ...args) {
+    return new Promise((resolve, reject) => {
+      gas.withSuccessHandler((r) => resolve(typeof r === 'string' ? JSON.parse(r) : r))
+        .withFailureHandler((e) => reject(new Error((e && e.message) || String(e))))[fn](...args);
+    });
+  }
+
+  function cfg() {
+    if (gas) return { server: 'Google 雲端硬碟', token: 'google', username: S.meta.googleUser || '', cursor: S.meta.cursor || 0 };
+    return {
+      server: (S.meta.server || (isHttp ? location.origin : '')).replace(/\/+$/, ''),
+      token: S.meta.token || '',
+      username: S.meta.username || '',
+      cursor: S.meta.cursor || 0,
+    };
+  }
+  function setState(s, err) {
+    state = s;
+    lastError = err || '';
+    listeners.forEach((fn) => fn(state));
+  }
+
+  async function api(path, body, token) {
+    if (gas) {
+      const data = await gasCall('syncData', JSON.stringify(body || {}));
+      if (typeof data.now === 'number') S.setMeta({ clockOffset: Math.round(data.now - Date.now()) });
+      return data;
+    }
+    const { server } = cfg();
+    if (!server) throw new Error('尚未設定伺服器網址');
+    const res = await fetch(server + path, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
+      body: JSON.stringify(body || {}),
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* 非 JSON */ }
+    if (!res.ok) {
+      const e = new Error(data.error || ('伺服器回應 ' + res.status));
+      e.status = res.status;
+      throw e;
+    }
+    if (typeof data.now === 'number') S.setMeta({ clockOffset: Math.round(data.now - Date.now()) });
+    return data;
+  }
+
+  async function doSync() {
+    const c = cfg();
+    if (!c.token) { setState('loggedout'); return; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) { setState('offline'); return; }
+    setState('syncing');
+    try {
+      let cursor = c.cursor;
+      // 上傳（分批）+ 下載（分頁）
+      for (let i = 0; i < 50; i++) {
+        const sent = S.pendingChanges(2000);
+        const res = await api('/api/sync', { cursor, changes: sent }, c.token);
+        S.markSynced(sent);
+        S.applyRemote(res.changes || []);
+        cursor = res.cursor;
+        S.setMeta({ cursor, lastSync: Date.now() });
+        if (!res.more && S.pendingCount() === 0) break;
+        if (!res.more && sent.length === 0) break;
+      }
+      ready = true;
+      setState('ok');
+    } catch (e) {
+      ready = true;
+      if (e.status === 401) {
+        S.setMeta({ token: '', cursor: 0 });
+        setState('loggedout', e.message);
+      } else if (e instanceof TypeError || (gas && /network|網路|connect/i.test(e.message))) {
+        setState('offline', '無法連線到伺服器');
+      } else {
+        setState('error', e.message);
+      }
+    }
+  }
+
+  function sync() {
+    if (running) { again = true; return running; }
+    running = doSync().finally(() => {
+      running = null;
+      if (again) { again = false; sync(); }
+    });
+    return running;
+  }
+
+  const Sync = {
+    isHttp,
+    gas: !!gas,
+    get ready() { return ready; },
+    info() { return gasCall('getInfo'); },
+    saveBackup(json, name) { return gasCall('saveBackup', json, name); },
+    cfg,
+    get state() { return state; },
+    get lastError() { return lastError; },
+    onChange(fn) { listeners.add(fn); },
+    sync,
+    schedule() {
+      clearTimeout(debounce);
+      debounce = setTimeout(sync, 1200);
+    },
+    async login(server, username, password, register) {
+      S.setMeta({ server: (server || '').trim().replace(/\/+$/, '') });
+      const device = (navigator.userAgent || '').slice(0, 80);
+      const res = await api(register ? '/api/register' : '/api/login', { username, password, device });
+      const prevUser = S.meta.lastUser;
+      // 換成不同帳號時，把本機全部資料重新上傳，確保兩邊一致
+      if (prevUser && prevUser !== res.username) S.markAllPending();
+      S.setMeta({ token: res.token, username: res.username, lastUser: res.username, cursor: 0 });
+      await sync();
+      return res.username;
+    },
+    async logout(clearLocal) {
+      const c = cfg();
+      try { if (c.token) await api('/api/logout', {}, c.token); } catch { /* 忽略 */ }
+      if (clearLocal) {
+        const server = S.meta.server;
+        S.clearAll();
+        if (server) S.setMeta({ server });
+      } else {
+        S.setMeta({ token: '', cursor: 0 });
+      }
+      setState('loggedout');
+    },
+  };
+
+  S.subscribe((src) => { if (src === 'local') Sync.schedule(); });
+  setInterval(() => { if (document.visibilityState !== 'hidden') sync(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+  window.addEventListener('online', () => sync());
+  window.addEventListener('focus', () => sync());
+
+  window.Sync = Sync;
+})();
+
+</script>
+  <script>
+// 自律打卡本 主程式
+// 資料格式（全部存在 Store，可同步）：
+//   h:<id>                  習慣 {name, color, order, start:'YYYY-MM', end:'YYYY-MM'|null}
+//   c:<YYYY-MM-DD>:<id>     打卡格 'v' 勾 | 'x' 叉 | 'o' 圓點 | 't:文字'
+//   g:<YYYY-MM>:<id>        該月完成目標
+//   m:<YYYY-MM>             該月座右銘
+//   s:cover                 封面顏色
+(function () {
+  'use strict';
+  const S = window.Store;
+  const Y = window.Sync;
+  const $ = (id) => document.getElementById(id);
+
+  const COLORS = ['#ff9cb8', '#ffd95a', '#9be3b0', '#8fd0ff', '#cfa8ff', '#ffb877', '#7fded6', '#ff8c8c'];
+  const SAMPLE = [
+    ['早起', '#ff9cb8'], ['晨跑', '#9be3b0'], ['背單字20個', '#cfa8ff'], ['聽廣播', '#ffd95a'],
+    ['給花澆水', '#ff9cb8'], ['每天8杯水', '#8fd0ff'], ['課外閱讀', '#ffb877'], ['吃水果', '#8fd0ff'],
+    ['護膚', '#ffd95a'], ['早睡', '#7fded6'],
+  ];
+  const WEEK = '日一二三四五六';
+  const COVER_THEME = { pink: '#f7c6d3', blue: '#bfe0f5', mint: '#bfe9d9', lavender: '#d9cdf3', lemon: '#f6e7a8' };
+
+  // ---------- 小工具 ----------
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymKey = (y, m) => `${y}-${pad(m)}`;
+  const daysIn = (y, m) => new Date(y, m, 0).getDate();
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const isDone = (v) => v === 'v' || v === 'o' || (typeof v === 'string' && v.startsWith('t:'));
+  function today() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; }
+  function shiftMonth(y, m, delta) { const t = new Date(y, m - 1 + delta, 1); return { y: t.getFullYear(), m: t.getMonth() + 1 }; }
+
+  let view = (() => { const t = today(); return { y: t.y, m: t.m }; })();
+  let tool = S.meta.tool || 'cycle';
+  let pendingRender = false;
+  let scrollToToday = true;
+
+  // ---------- 資料 ----------
+  function allHabits() {
+    return S.entries('h:').map(([k, v]) => Object.assign({ id: k.slice(2) }, v))
+      .sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(b.name));
+  }
+  function habitsFor(ym) {
+    return allHabits().filter((h) => (h.start || '0000-00') <= ym && (!h.end || ym < h.end));
+  }
+  function monthCells(ym) {
+    const map = {};
+    for (const [k, v] of S.entries(`c:${ym}-`)) {
+      // c:YYYY-MM-DD:id
+      const d = Number(k.slice(10, 12));
+      map[d + ':' + k.slice(13)] = v;
+    }
+    return map;
+  }
+  function cellKey(ym, d, id) { return `c:${ym}-${pad(d)}:${id}`; }
+  function saveHabit(h) {
+    const { id, ...rest } = h;
+    S.set('h:' + id, rest);
+  }
+
+  // ---------- 畫面 ----------
+  function markHtml(v) {
+    if (!v) return '';
+    if (v === 'v') return '<span class="mk mk-v"></span>';
+    if (v === 'x') return '<span class="mk mk-x"></span>';
+    if (v === 'o') return '<span class="mk mk-o"></span>';
+    if (typeof v === 'string' && v.startsWith('t:')) return `<span class="mk-t">${esc(v.slice(2))}</span>`;
+    return '';
+  }
+
+  function render() {
+    const active = document.activeElement;
+    if (active && (active.classList.contains('goal') || active.id === 'motto')) { pendingRender = true; return; }
+    pendingRender = false;
+
+    const { y, m } = view;
+    const ym = ymKey(y, m);
+    const nDays = daysIn(y, m);
+    const t = today();
+    const tYm = ymKey(t.y, t.m);
+    const isCur = ym === tYm;
+    const elapsed = ym < tYm ? nDays : isCur ? t.d : 0;
+    const habits = habitsFor(ym);
+    const cells = monthCells(ym);
+
+    $('monthLabel').innerHTML = `<span class="ml-y">${y}</span><span class="ml-m">${m}</span><span class="ml-u">月</span>`;
+    const motto = $('motto');
+    if (document.activeElement !== motto) motto.value = S.get('m:' + ym) || '';
+
+    const cover = S.get('s:cover') || 'pink';
+    document.body.dataset.cover = cover;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = COVER_THEME[cover] || COVER_THEME.pink;
+
+    // 欄位樣式
+    const colCls = [];
+    for (let d = 1; d <= nDays; d++) {
+      const wd = new Date(y, m - 1, d).getDay();
+      const c = [];
+      if (wd === 0 || wd === 6) c.push('weekend');
+      if (d % 7 === 0 && d < nDays) c.push('wk-end');
+      if (isCur && d === t.d) c.push('today');
+      if ((isCur && d > t.d) || ym > tYm) c.push('future');
+      colCls.push(c.join(' '));
+    }
+
+    let h = '<thead><tr>';
+    h += '<th class="corner" rowspan="2"><span class="ht">Habit Tracker</span><span class="todo">to do</span></th>';
+    for (let d = 1; d <= nDays; d++) {
+      const wd = new Date(y, m - 1, d).getDay();
+      h += `<th class="wd ${colCls[d - 1]}">${WEEK[wd]}</th>`;
+    }
+    h += '<th class="done-h" rowspan="2">完成</th><th class="goal-h" rowspan="2">完成目標</th></tr><tr>';
+    for (let d = 1; d <= nDays; d++) h += `<th class="dn ${colCls[d - 1]}">${d}</th>`;
+    h += '</tr></thead><tbody>';
+
+    const dayDone = new Array(nDays + 1).fill(0);
+    let totalDone = 0;
+    let elapsedDone = 0;
+    let bestStreak = 0;
+    let bestName = '';
+    habits.forEach((hb, i) => {
+      let row = `<tr data-h="${hb.id}" style="--hc:${esc(hb.color || COLORS[0])}">`;
+      row += `<th class="name"><span class="idx">${i + 1}</span><button class="hname" data-edit="${hb.id}" title="編輯習慣"><span class="hl">${esc(hb.name)}</span></button></th>`;
+      let n = 0;
+      let streak = 0;
+      for (let d = 1; d <= nDays; d++) {
+        const v = cells[d + ':' + hb.id];
+        if (isDone(v)) {
+          n++; dayDone[d]++;
+          if (d <= elapsed) elapsedDone++;
+          streak++; if (streak > bestStreak) { bestStreak = streak; bestName = hb.name; }
+        } else streak = 0;
+        row += `<td class="cell ${colCls[d - 1]}" data-d="${d}">${markHtml(v)}</td>`;
+      }
+      totalDone += n;
+      const pct = elapsed ? Math.min(100, Math.round((n / elapsed) * 100)) : 0;
+      row += `<td class="done"><b>${n}</b><span class="bar"><i style="width:${pct}%"></i></span></td>`;
+      row += `<td class="goal-c"><input class="goal" data-h="${hb.id}" maxlength="20" value="${esc(S.get(`g:${ym}:${hb.id}`) || '')}" placeholder="完成目標" aria-label="${esc(hb.name)} 的完成目標"></td>`;
+      row += '</tr>';
+      h += row;
+    });
+    h += '</tbody><tfoot><tr><th class="name sum-name">總結完成</th>';
+    for (let d = 1; d <= nDays; d++) {
+      const c = dayDone[d];
+      const all = habits.length && c === habits.length;
+      h += `<td class="sum ${colCls[d - 1]}${all ? ' perfect' : ''}" title="${all ? '全部完成！' : ''}">${c || ''}</td>`;
+    }
+    h += `<td class="done"><b>${totalDone}</b></td><td></td></tr></tfoot>`;
+
+    const table = $('sheet');
+    table.innerHTML = h;
+    const hasHabits = habits.length > 0;
+    $('sheetWrap').hidden = !hasHabits;
+    $('empty').hidden = hasHabits;
+    $('emptyText').textContent = Y.ready ? '這個月還沒有習慣喔！' : '正在從 Google 雲端硬碟讀取資料…';
+    $('emptyActions').hidden = !Y.ready;
+    $('emptyLogin').hidden = Y.gas || !!Y.cfg().token;
+    $('addHabit').hidden = !hasHabits;
+
+    // 摘要
+    const rate = elapsed && habits.length ? Math.round((elapsedDone / (elapsed * habits.length)) * 100) : 0;
+    let todayTxt = '';
+    if (isCur && habits.length) todayTxt = `<div class="stat"><b>${dayDone[t.d]}/${habits.length}</b><span>今天完成</span></div>`;
+    $('summary').innerHTML = hasHabits ? `
+      ${todayTxt}
+      <div class="stat"><b>${rate}<small>%</small></b><span>本月完成率</span></div>
+      <div class="stat"><b>${totalDone}</b><span>打卡次數</span></div>
+      <div class="stat" title="${esc(bestName)}"><b>${bestStreak}<small>天</small></b><span>最長連續</span></div>` : '';
+
+    if (scrollToToday && isCur && hasHabits) {
+      scrollToToday = false;
+      requestAnimationFrame(() => {
+        const wrap = $('sheetWrap');
+        const cell = table.querySelector('th.dn.today');
+        if (!cell) return;
+        const nameW = table.querySelector('th.name') ? table.querySelector('th.name').offsetWidth : 0;
+        const target = cell.offsetLeft - nameW - (wrap.clientWidth - nameW) / 2;
+        wrap.scrollLeft = Math.max(0, target);
+      });
+    }
+    renderTool();
+  }
+
+  function renderTool() {
+    document.querySelectorAll('#toolbar .tool').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
+  }
+
+  // ---------- 打卡 ----------
+  const CYCLE = { '': 'v', v: 'x', x: 'o', o: '' };
+  function applyTool(td) {
+    const tr = td.closest('tr');
+    const id = tr.dataset.h;
+    const d = Number(td.dataset.d);
+    const key = cellKey(ymKey(view.y, view.m), d, id);
+    const cur = S.get(key) || '';
+    let next;
+    switch (tool) {
+      case 'cycle': next = cur.startsWith && cur.startsWith('t:') ? '' : CYCLE[cur] ?? ''; break;
+      case 'v': case 'x': case 'o': next = cur === tool ? '' : tool; break;
+      case 'e': next = ''; break;
+      case 't': openPopover(td, true); return;
+      default: return;
+    }
+    S.set(key, next || null);
+    if (navigator.vibrate && next) navigator.vibrate(8);
+  }
+
+  let popTarget = null;
+  function openPopover(td, focusText) {
+    popTarget = td;
+    const pop = $('popover');
+    pop.hidden = false;
+    const key = targetKey();
+    const cur = S.get(key) || '';
+    $('popInput').value = cur.startsWith('t:') ? cur.slice(2) : '';
+    const r = td.getBoundingClientRect();
+    const pw = pop.offsetWidth;
+    const ph = pop.offsetHeight;
+    let left = r.left + r.width / 2 - pw / 2;
+    let top = r.bottom + 6;
+    if (top + ph > window.innerHeight - 8) top = r.top - ph - 6;
+    left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(8, top) + 'px';
+    td.classList.add('picking');
+    if (focusText) setTimeout(() => $('popInput').focus(), 0);
+  }
+  function closePopover() {
+    $('popover').hidden = true;
+    if (popTarget) popTarget.classList.remove('picking');
+    popTarget = null;
+  }
+  function targetKey() {
+    const td = popTarget;
+    return cellKey(ymKey(view.y, view.m), Number(td.dataset.d), td.closest('tr').dataset.h);
+  }
+
+  // ---------- 習慣對話框 ----------
+  let editing = null;
+  let editColor = COLORS[0];
+  function renderSwatches() {
+    $('habitColors').innerHTML = COLORS.map((c) =>
+      `<button type="button" class="sw${c === editColor ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="顏色 ${c}"></button>`).join('');
+  }
+  function openHabitDialog(id) {
+    const h = id ? allHabits().find((x) => x.id === id) : null;
+    editing = h;
+    const used = habitsFor(ymKey(view.y, view.m)).length;
+    editColor = h ? h.color || COLORS[0] : COLORS[used % COLORS.length];
+    $('habitDialogTitle').textContent = h ? '編輯習慣' : '新增習慣';
+    $('habitName').value = h ? h.name : '';
+    $('habitExtra').hidden = !h;
+    renderSwatches();
+    $('habitDialog').showModal();
+    setTimeout(() => $('habitName').focus(), 0);
+  }
+  function moveHabit(dir) {
+    const list = habitsFor(ymKey(view.y, view.m));
+    const i = list.findIndex((x) => x.id === editing.id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    list.forEach((h, k) => { if (h.order !== k) { h.order = k; saveHabit(h); } });
+    editing = list[j];
+    toast(dir < 0 ? '已上移' : '已下移');
+  }
+
+  // ---------- 同步 UI ----------
+  const STATE_TEXT = { idle: '本機模式', loggedout: '本機模式', syncing: '同步中…', ok: '已同步', offline: '離線中', error: '同步錯誤' };
+  function renderSync() {
+    const c = Y.cfg();
+    const st = Y.state;
+    const btn = $('syncBtn');
+    btn.dataset.state = c.token ? st : 'local';
+    let text = c.token ? STATE_TEXT[st] || '已同步' : (S.meta.lastUser ? '未登入' : '本機模式');
+    if (Y.gas && st === 'ok') text = '已存到雲端';
+    if (Y.gas && (st === 'idle' || st === 'loggedout')) text = '連線中…';
+    if (c.token && st === 'ok' && S.pendingCount()) text = '待同步';
+    $('syncText').textContent = text;
+    btn.title = Y.lastError || (Y.gas ? '資料存在 Google 雲端硬碟' : c.token ? `已登入 ${c.username}` : '登入以同步到其他裝置');
+    if ($('syncDialog').open) fillSyncDialog();
+  }
+  function fillSyncDialog() {
+    const c = Y.cfg();
+    const logged = !!c.token;
+    $('syncLoggedIn').hidden = !logged;
+    $('syncLoggedOut').hidden = logged;
+    if (logged) {
+      $('syncUser').textContent = c.username || '你的 Google 帳號';
+      $('syncServerShow').textContent = c.server;
+      $('syncServerLine').hidden = Y.gas;
+      $('syncDriveLine').hidden = !Y.gas;
+      $('logoutBtn').hidden = Y.gas;
+      $('syncTitle').textContent = Y.gas ? 'Google 雲端同步' : '同步帳號';
+      $('syncUserLabel').textContent = Y.gas ? 'Google 帳號：' : '已登入：';
+      $('syncLast').textContent = S.meta.lastSync ? new Date(S.meta.lastSync).toLocaleString('zh-TW') : '—';
+      $('syncPending').textContent = S.pendingCount();
+      $('syncErr2').textContent = Y.state === 'error' || Y.state === 'offline' ? Y.lastError : '';
+    }
+  }
+  function openSyncDialog() {
+    if (Y.gas && !S.meta.googleUser) {
+      Y.info().then((info) => {
+        S.setMeta({ googleUser: info.user, driveFolderUrl: info.folderUrl });
+        $('syncDriveLink').href = info.folderUrl;
+        fillSyncDialog();
+      }).catch(() => {});
+    }
+    if (S.meta.driveFolderUrl) $('syncDriveLink').href = S.meta.driveFolderUrl;
+    const c = Y.cfg();
+    $('syncServer').value = c.server;
+    $('syncUsername').value = c.username || S.meta.lastUser || '';
+    $('syncPassword').value = '';
+    $('syncErr').textContent = '';
+    fillSyncDialog();
+    $('syncDialog').showModal();
+  }
+  async function doLogin(register) {
+    const server = $('syncServer').value.trim();
+    const user = $('syncUsername').value.trim();
+    const pw = $('syncPassword').value;
+    const err = $('syncErr');
+    if (!/^https?:\/\//i.test(server)) { err.textContent = '請輸入伺服器網址（http:// 或 https:// 開頭）'; return; }
+    if (!user || pw.length < 6) { err.textContent = '請輸入帳號，密碼至少 6 個字元'; return; }
+    err.textContent = register ? '註冊中…' : '登入中…';
+    try {
+      const name = await Y.login(server, user, pw, register);
+      $('syncDialog').close();
+      toast(register ? `歡迎 ${name}！已開始同步` : `已登入 ${name}，資料同步中`);
+    } catch (e) {
+      err.textContent = e instanceof TypeError ? '連不到伺服器，請確認網址' : e.message;
+    }
+  }
+
+  // ---------- 設定 ----------
+  function renderSettings() {
+    const cover = S.get('s:cover') || 'pink';
+    document.querySelectorAll('#covers button').forEach((b) => b.classList.toggle('on', b.dataset.cover === cover));
+    const archived = allHabits().filter((h) => h.end);
+    $('archivedList').innerHTML = archived.length
+      ? archived.map((h) => `<li><span class="hl" style="--hc:${esc(h.color)}">${esc(h.name)}</span><small>（${esc(h.end)} 起停用）</small><button type="button" class="btn small" data-restore="${h.id}">恢復</button></li>`).join('')
+      : '<li class="muted">沒有</li>';
+  }
+
+  // 自訂確認視窗：ask(訊息) → Promise<boolean>；ask(訊息, true) 只有「確定」
+  function ask(msg, alertOnly) {
+    const d = $('askDialog');
+    $('askText').textContent = msg;
+    $('askNo').hidden = !!alertOnly;
+    d.returnValue = '';
+    d.showModal();
+    return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true }));
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  }
+
+  // ---------- 事件 ----------
+  function goMonth(delta) {
+    view = delta === 0 ? (() => { const t = today(); return { y: t.y, m: t.m }; })() : shiftMonth(view.y, view.m, delta);
+    scrollToToday = true;
+    closePopover();
+    render();
+  }
+  $('prevMonth').onclick = () => goMonth(-1);
+  $('nextMonth').onclick = () => goMonth(1);
+  $('todayBtn').onclick = () => goMonth(0);
+
+  $('toolbar').addEventListener('click', (e) => {
+    const b = e.target.closest('.tool');
+    if (!b) return;
+    tool = b.dataset.tool;
+    S.setMeta({ tool });
+    renderTool();
+  });
+
+  const sheet = $('sheet');
+  let longPressTimer = null;
+  let suppressClick = false;
+  sheet.addEventListener('click', (e) => {
+    if (suppressClick) { suppressClick = false; return; }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) { openHabitDialog(ed.dataset.edit); return; }
+    const td = e.target.closest('td.cell');
+    if (td) { closePopover(); applyTool(td); }
+  });
+  sheet.addEventListener('contextmenu', (e) => {
+    const td = e.target.closest('td.cell');
+    if (!td) return;
+    e.preventDefault();
+    openPopover(td, false);
+  });
+  sheet.addEventListener('pointerdown', (e) => {
+    const td = e.target.closest('td.cell');
+    if (!td || e.pointerType === 'mouse') return;
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(() => { suppressClick = true; openPopover(td, false); }, 480);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => sheet.addEventListener(ev, () => clearTimeout(longPressTimer)));
+  $('sheetWrap').addEventListener('scroll', () => { clearTimeout(longPressTimer); if (popTarget) closePopover(); }, { passive: true });
+
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.classList.contains('goal')) return;
+    S.set(`g:${ymKey(view.y, view.m)}:${e.target.dataset.h}`, e.target.value.trim() || null);
+  });
+  sheet.addEventListener('focusout', () => setTimeout(() => { if (pendingRender) render(); }, 0));
+  sheet.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('goal')) e.target.blur(); });
+
+  const motto = $('motto');
+  motto.addEventListener('change', () => S.set('m:' + ymKey(view.y, view.m), motto.value.trim() || null));
+  motto.addEventListener('keydown', (e) => { if (e.key === 'Enter') motto.blur(); });
+  motto.addEventListener('blur', () => setTimeout(() => { if (pendingRender) render(); }, 0));
+
+  // 格子選單
+  $('popover').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set]');
+    if (!b || !popTarget) return;
+    S.set(targetKey(), b.dataset.set || null);
+    closePopover();
+  });
+  $('popText').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!popTarget) return;
+    const v = $('popInput').value.trim();
+    S.set(targetKey(), v ? 't:' + v : null);
+    closePopover();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (popTarget && !e.target.closest('#popover') && !e.target.closest('td.picking')) closePopover();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePopover();
+    const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) || document.querySelector('dialog[open]');
+    if (typing) return;
+    if (e.key === 'ArrowLeft' && e.altKey) goMonth(-1);
+    if (e.key === 'ArrowRight' && e.altKey) goMonth(1);
+  });
+
+  // 習慣
+  $('addHabit').onclick = () => openHabitDialog(null);
+  $('emptyAdd').onclick = () => openHabitDialog(null);
+  $('emptyLogin').onclick = openSyncDialog;
+  $('emptySample').onclick = () => {
+    const ym = ymKey(view.y, view.m);
+    const base = allHabits().reduce((mx, h) => Math.max(mx, h.order || 0), -1) + 1;
+    SAMPLE.forEach(([name, color], i) => saveHabit({ id: newId() + i, name, color, order: base + i, start: ym, end: null }));
+    toast('已加入範例習慣，點名稱可以修改');
+  };
+  $('habitColors').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-color]');
+    if (!b) return;
+    editColor = b.dataset.color;
+    renderSwatches();
+  });
+  $('habitDialog').addEventListener('close', () => {
+    if ($('habitDialog').returnValue !== 'ok') return;
+    const name = $('habitName').value.trim();
+    if (!name) return;
+    if (editing) {
+      saveHabit(Object.assign({}, editing, { name, color: editColor }));
+    } else {
+      const order = allHabits().reduce((mx, h) => Math.max(mx, h.order || 0), -1) + 1;
+      saveHabit({ id: newId(), name, color: editColor, order, start: ymKey(view.y, view.m), end: null });
+    }
+  });
+  $('habitUp').onclick = () => moveHabit(-1);
+  $('habitDown').onclick = () => moveHabit(1);
+  $('habitArchive').onclick = async () => {
+    const nx = shiftMonth(view.y, view.m, 1);
+    if (!await ask(`「${editing.name}」從 ${nx.y} 年 ${nx.m} 月起不再顯示，之前的打卡紀錄會保留。確定嗎？`)) return;
+    saveHabit(Object.assign({}, editing, { end: ymKey(nx.y, nx.m) }));
+    $('habitDialog').close('cancel');
+    toast('已停用，可以在「設定」恢復');
+  };
+  $('habitDelete').onclick = async () => {
+    if (!await ask(`確定要刪除「${editing.name}」嗎？\n所有月份都不會再顯示這個習慣。\n（只想從下個月不再打卡的話，請用「下個月起停用」）`)) return;
+    S.set('h:' + editing.id, null);
+    $('habitDialog').close('cancel');
+    toast('已刪除');
+  };
+
+  // 同步
+  $('syncBtn').onclick = openSyncDialog;
+  $('loginBtn').onclick = () => doLogin(false);
+  $('registerBtn').onclick = () => doLogin(true);
+  $('syncPassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doLogin(false); } });
+  $('syncNow').onclick = () => Y.sync().then(fillSyncDialog);
+  $('logoutBtn').onclick = async () => {
+    if (!await ask('確定要登出嗎？這台裝置上的資料會保留，但不再同步。')) return;
+    await Y.logout(false);
+    $('syncDialog').close();
+    toast('已登出');
+  };
+  let wasReady = Y.ready;
+  Y.onChange(() => {
+    renderSync();
+    if (!wasReady && Y.ready) { wasReady = true; scrollToToday = true; render(); }
+  });
+
+  // 設定
+  $('settingsBtn').onclick = () => { renderSettings(); $('settingsDialog').showModal(); };
+  $('covers').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cover]');
+    if (!b) return;
+    S.set('s:cover', b.dataset.cover);
+    renderSettings();
+  });
+  $('archivedList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-restore]');
+    if (!b) return;
+    const h = allHabits().find((x) => x.id === b.dataset.restore);
+    if (h) saveHabit(Object.assign({}, h, { end: null }));
+    renderSettings();
+  });
+  $('exportBtn').onclick = async () => {
+    if (Y.gas) {
+      const t0 = today();
+      toast('備份中…');
+      try {
+        await Y.saveBackup(JSON.stringify(S.exportAll()), `自律打卡本備份-${t0.y}${pad(t0.m)}${pad(t0.d)}.json`);
+        toast('已備份到雲端硬碟的「自律打卡本」資料夾');
+      } catch (e) { ask('備份失敗：' + e.message, true); }
+      return;
+    }
+    const blob = new Blob([JSON.stringify(S.exportAll(), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    const t = today();
+    a.href = URL.createObjectURL(blob);
+    a.download = `自律打卡本備份-${t.y}${pad(t.m)}${pad(t.d)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const n = S.importAll(JSON.parse(await f.text()));
+      toast(`已匯入 ${n} 筆紀錄`);
+      renderSettings();
+    } catch (err) { ask('匯入失敗：' + err.message, true); }
+  };
+  $('wipeBtn').onclick = async () => {
+    if (Y.gas) {
+      if (!await ask('要清除這台裝置的暫存，重新從 Google 雲端硬碟讀取資料嗎？\n（雲端上的資料不受影響）')) return;
+      S.clearAll();
+      $('settingsDialog').close();
+      Y.sync();
+      toast('重新讀取中…');
+      return;
+    }
+    if (!await ask('確定要清除這台裝置上的所有資料並登出嗎？\n（已同步到伺服器的資料不受影響）')) return;
+    await Y.logout(true);
+    $('settingsDialog').close();
+    render();
+    toast('已清除本機資料');
+  };
+
+  // 資料變動 → 重畫
+  let rafPending = false;
+  S.subscribe(() => {
+    renderSync();
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => { rafPending = false; render(); });
+  });
+
+  // 跨日時自動更新「今天」
+  let lastDay = today().d;
+  setInterval(() => { const d = today().d; if (d !== lastDay) { lastDay = d; render(); } }, 60000);
+
+  // 讓其他分頁的修改也即時出現（同一個瀏覽器開多個分頁時）
+  window.addEventListener('storage', (e) => { if (e.key === 'hb.records' || e.key === 'hb.pending') S.mergeFromStorage(); });
+
+  render();
+  renderSync();
+  Y.sync();
+
+  if ('serviceWorker' in navigator && Y.isHttp && !Y.gas) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+
+</script>
+</body>
+</html>

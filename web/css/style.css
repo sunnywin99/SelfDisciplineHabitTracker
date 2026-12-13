@@ -230,6 +230,8 @@ dialog::backdrop { background: rgba(40, 25, 30, .35); }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .muted { color: var(--muted); font-size: 13px; }
+.muted a { color: var(--cover-ink); }
+.ask-text { white-space: pre-line; font-size: 15px; line-height: 1.6; color: var(--ink); }
 .error { color: #c62f3c; font-size: 13px; min-height: 1em; }
 .swatches, .covers { display: flex; gap: 8px; flex-wrap: wrap; }
 .sw { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1.5px var(--line); }

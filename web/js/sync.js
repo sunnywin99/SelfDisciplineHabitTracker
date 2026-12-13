@@ -10,8 +10,19 @@
   let debounce = null;
 
   const isHttp = /^https?:$/.test(location.protocol);
+  // 以 Google Apps Script 網頁應用程式執行時：資料存到使用者自己的 Google 雲端硬碟
+  const gas = typeof google !== 'undefined' && google.script && google.script.run ? google.script.run : null;
+  let ready = !gas; // Google 模式下，第一次從雲端讀完資料才算準備好
+
+  function gasCall(fn, ...args) {
+    return new Promise((resolve, reject) => {
+      gas.withSuccessHandler((r) => resolve(typeof r === 'string' ? JSON.parse(r) : r))
+        .withFailureHandler((e) => reject(new Error((e && e.message) || String(e))))[fn](...args);
+    });
+  }
 
   function cfg() {
+    if (gas) return { server: 'Google 雲端硬碟', token: 'google', username: S.meta.googleUser || '', cursor: S.meta.cursor || 0 };
     return {
       server: (S.meta.server || (isHttp ? location.origin : '')).replace(/\/+$/, ''),
       token: S.meta.token || '',
@@ -26,6 +37,11 @@
   }
 
   async function api(path, body, token) {
+    if (gas) {
+      const data = await gasCall('syncData', JSON.stringify(body || {}));
+      if (typeof data.now === 'number') S.setMeta({ clockOffset: Math.round(data.now - Date.now()) });
+      return data;
+    }
     const { server } = cfg();
     if (!server) throw new Error('尚未設定伺服器網址');
     const res = await fetch(server + path, {
@@ -62,12 +78,14 @@
         if (!res.more && S.pendingCount() === 0) break;
         if (!res.more && sent.length === 0) break;
       }
+      ready = true;
       setState('ok');
     } catch (e) {
+      ready = true;
       if (e.status === 401) {
         S.setMeta({ token: '', cursor: 0 });
         setState('loggedout', e.message);
-      } else if (e instanceof TypeError) {
+      } else if (e instanceof TypeError || (gas && /network|網路|connect/i.test(e.message))) {
         setState('offline', '無法連線到伺服器');
       } else {
         setState('error', e.message);
@@ -86,6 +104,10 @@
 
   const Sync = {
     isHttp,
+    gas: !!gas,
+    get ready() { return ready; },
+    info() { return gasCall('getInfo'); },
+    saveBackup(json, name) { return gasCall('saveBackup', json, name); },
     cfg,
     get state() { return state; },
     get lastError() { return lastError; },

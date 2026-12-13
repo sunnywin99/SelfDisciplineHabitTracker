@@ -153,6 +153,9 @@
     const hasHabits = habits.length > 0;
     $('sheetWrap').hidden = !hasHabits;
     $('empty').hidden = hasHabits;
+    $('emptyText').textContent = Y.ready ? '這個月還沒有習慣喔！' : '正在從 Google 雲端硬碟讀取資料…';
+    $('emptyActions').hidden = !Y.ready;
+    $('emptyLogin').hidden = Y.gas || !!Y.cfg().token;
     $('addHabit').hidden = !hasHabits;
 
     // 摘要
@@ -271,9 +274,11 @@
     const btn = $('syncBtn');
     btn.dataset.state = c.token ? st : 'local';
     let text = c.token ? STATE_TEXT[st] || '已同步' : (S.meta.lastUser ? '未登入' : '本機模式');
+    if (Y.gas && st === 'ok') text = '已存到雲端';
+    if (Y.gas && (st === 'idle' || st === 'loggedout')) text = '連線中…';
     if (c.token && st === 'ok' && S.pendingCount()) text = '待同步';
     $('syncText').textContent = text;
-    btn.title = Y.lastError || (c.token ? `已登入 ${c.username}` : '登入以同步到其他裝置');
+    btn.title = Y.lastError || (Y.gas ? '資料存在 Google 雲端硬碟' : c.token ? `已登入 ${c.username}` : '登入以同步到其他裝置');
     if ($('syncDialog').open) fillSyncDialog();
   }
   function fillSyncDialog() {
@@ -282,14 +287,27 @@
     $('syncLoggedIn').hidden = !logged;
     $('syncLoggedOut').hidden = logged;
     if (logged) {
-      $('syncUser').textContent = c.username;
+      $('syncUser').textContent = c.username || '你的 Google 帳號';
       $('syncServerShow').textContent = c.server;
+      $('syncServerLine').hidden = Y.gas;
+      $('syncDriveLine').hidden = !Y.gas;
+      $('logoutBtn').hidden = Y.gas;
+      $('syncTitle').textContent = Y.gas ? 'Google 雲端同步' : '同步帳號';
+      $('syncUserLabel').textContent = Y.gas ? 'Google 帳號：' : '已登入：';
       $('syncLast').textContent = S.meta.lastSync ? new Date(S.meta.lastSync).toLocaleString('zh-TW') : '—';
       $('syncPending').textContent = S.pendingCount();
       $('syncErr2').textContent = Y.state === 'error' || Y.state === 'offline' ? Y.lastError : '';
     }
   }
   function openSyncDialog() {
+    if (Y.gas && !S.meta.googleUser) {
+      Y.info().then((info) => {
+        S.setMeta({ googleUser: info.user, driveFolderUrl: info.folderUrl });
+        $('syncDriveLink').href = info.folderUrl;
+        fillSyncDialog();
+      }).catch(() => {});
+    }
+    if (S.meta.driveFolderUrl) $('syncDriveLink').href = S.meta.driveFolderUrl;
     const c = Y.cfg();
     $('syncServer').value = c.server;
     $('syncUsername').value = c.username || S.meta.lastUser || '';
@@ -323,6 +341,16 @@
     $('archivedList').innerHTML = archived.length
       ? archived.map((h) => `<li><span class="hl" style="--hc:${esc(h.color)}">${esc(h.name)}</span><small>（${esc(h.end)} 起停用）</small><button type="button" class="btn small" data-restore="${h.id}">恢復</button></li>`).join('')
       : '<li class="muted">沒有</li>';
+  }
+
+  // 自訂確認視窗：ask(訊息) → Promise<boolean>；ask(訊息, true) 只有「確定」
+  function ask(msg, alertOnly) {
+    const d = $('askDialog');
+    $('askText').textContent = msg;
+    $('askNo').hidden = !!alertOnly;
+    d.returnValue = '';
+    d.showModal();
+    return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true }));
   }
 
   let toastTimer;
@@ -444,15 +472,15 @@
   });
   $('habitUp').onclick = () => moveHabit(-1);
   $('habitDown').onclick = () => moveHabit(1);
-  $('habitArchive').onclick = () => {
+  $('habitArchive').onclick = async () => {
     const nx = shiftMonth(view.y, view.m, 1);
-    if (!confirm(`「${editing.name}」從 ${nx.y} 年 ${nx.m} 月起不再顯示，之前的打卡紀錄會保留。確定嗎？`)) return;
+    if (!await ask(`「${editing.name}」從 ${nx.y} 年 ${nx.m} 月起不再顯示，之前的打卡紀錄會保留。確定嗎？`)) return;
     saveHabit(Object.assign({}, editing, { end: ymKey(nx.y, nx.m) }));
     $('habitDialog').close('cancel');
     toast('已停用，可以在「設定」恢復');
   };
-  $('habitDelete').onclick = () => {
-    if (!confirm(`確定要刪除「${editing.name}」嗎？\n所有月份都不會再顯示這個習慣。\n（只想從下個月不再打卡的話，請用「下個月起停用」）`)) return;
+  $('habitDelete').onclick = async () => {
+    if (!await ask(`確定要刪除「${editing.name}」嗎？\n所有月份都不會再顯示這個習慣。\n（只想從下個月不再打卡的話，請用「下個月起停用」）`)) return;
     S.set('h:' + editing.id, null);
     $('habitDialog').close('cancel');
     toast('已刪除');
@@ -465,12 +493,16 @@
   $('syncPassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doLogin(false); } });
   $('syncNow').onclick = () => Y.sync().then(fillSyncDialog);
   $('logoutBtn').onclick = async () => {
-    if (!confirm('確定要登出嗎？這台裝置上的資料會保留，但不再同步。')) return;
+    if (!await ask('確定要登出嗎？這台裝置上的資料會保留，但不再同步。')) return;
     await Y.logout(false);
     $('syncDialog').close();
     toast('已登出');
   };
-  Y.onChange(renderSync);
+  let wasReady = Y.ready;
+  Y.onChange(() => {
+    renderSync();
+    if (!wasReady && Y.ready) { wasReady = true; scrollToToday = true; render(); }
+  });
 
   // 設定
   $('settingsBtn').onclick = () => { renderSettings(); $('settingsDialog').showModal(); };
@@ -487,7 +519,16 @@
     if (h) saveHabit(Object.assign({}, h, { end: null }));
     renderSettings();
   });
-  $('exportBtn').onclick = () => {
+  $('exportBtn').onclick = async () => {
+    if (Y.gas) {
+      const t0 = today();
+      toast('備份中…');
+      try {
+        await Y.saveBackup(JSON.stringify(S.exportAll()), `自律打卡本備份-${t0.y}${pad(t0.m)}${pad(t0.d)}.json`);
+        toast('已備份到雲端硬碟的「自律打卡本」資料夾');
+      } catch (e) { ask('備份失敗：' + e.message, true); }
+      return;
+    }
     const blob = new Blob([JSON.stringify(S.exportAll(), null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     const t = today();
@@ -507,10 +548,18 @@
       const n = S.importAll(JSON.parse(await f.text()));
       toast(`已匯入 ${n} 筆紀錄`);
       renderSettings();
-    } catch (err) { alert('匯入失敗：' + err.message); }
+    } catch (err) { ask('匯入失敗：' + err.message, true); }
   };
   $('wipeBtn').onclick = async () => {
-    if (!confirm('確定要清除這台裝置上的所有資料並登出嗎？\n（已同步到伺服器的資料不受影響）')) return;
+    if (Y.gas) {
+      if (!await ask('要清除這台裝置的暫存，重新從 Google 雲端硬碟讀取資料嗎？\n（雲端上的資料不受影響）')) return;
+      S.clearAll();
+      $('settingsDialog').close();
+      Y.sync();
+      toast('重新讀取中…');
+      return;
+    }
+    if (!await ask('確定要清除這台裝置上的所有資料並登出嗎？\n（已同步到伺服器的資料不受影響）')) return;
     await Y.logout(true);
     $('settingsDialog').close();
     render();
@@ -537,7 +586,7 @@
   renderSync();
   Y.sync();
 
-  if ('serviceWorker' in navigator && Y.isHttp) {
+  if ('serviceWorker' in navigator && Y.isHttp && !Y.gas) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();
