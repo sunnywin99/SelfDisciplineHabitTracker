@@ -9,8 +9,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
+import ssl
 import sys
 import tempfile
 import threading
@@ -61,6 +63,48 @@ def atomic_write(path: Path, text: str) -> None:
         raise
 
 
+log = logging.getLogger("habit_tracker")
+
+
+def setup_logging() -> Path:
+    """錯誤紀錄寫到資料夾裡的 log.txt，方便找出連線問題"""
+    path = data_dir() / "log.txt"
+    try:
+        if path.exists() and path.stat().st_size > 512_000:
+            path.unlink()
+    except OSError:
+        pass
+    handler = logging.FileHandler(path, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    return path
+
+
+def _ssl_contexts():
+    """先用系統的憑證；不行再用 certifi 內建的憑證（打包後的程式常缺系統憑證）"""
+    yield ssl.create_default_context()
+    try:
+        import certifi
+
+        yield ssl.create_default_context(cafile=certifi.where())
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _describe(e: BaseException) -> str:
+    reason = getattr(e, "reason", None)
+    if isinstance(reason, BaseException):
+        e = reason
+    if isinstance(e, ssl.SSLCertVerificationError):
+        return f"安全憑證驗證失敗（{e.verify_message or e}）。若電腦有防毒軟體的「HTTPS 掃描」，請試著暫時關閉"
+    if isinstance(e, (TimeoutError, ssl.SSLError)) or "timed out" in str(e):
+        return f"連線逾時或加密連線失敗（{e}）"
+    if isinstance(e, OSError) and getattr(e, "errno", None) in (11001, -2, -3, 8):
+        return f"找不到伺服器，請確認網路（{e}）"
+    return f"{type(e).__name__}: {e}"
+
+
 class Api:
     """提供給網頁端 JavaScript 呼叫：window.pywebview.api.<方法>()"""
 
@@ -95,15 +139,21 @@ class Api:
             headers={"Content-Type": "text/plain;charset=utf-8", "User-Agent": USER_AGENT_MARK},
             method="POST",
         )
-        try:
-            # Apps Script 會 302 轉址到 script.googleusercontent.com，urllib 會自動改用 GET 跟過去
-            with urllib.request.urlopen(req, timeout=60) as res:
-                return {"status": res.status, "text": res.read().decode("utf-8", "replace")}
-        except urllib.error.HTTPError as e:
-            return {"status": e.code, "text": e.read().decode("utf-8", "replace")}
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
-            reason = getattr(e, "reason", e)
-            return {"error": f"無法連線：{reason}"}
+        last = None
+        for ctx in _ssl_contexts():
+            try:
+                # Apps Script 會 302 轉址到 script.googleusercontent.com，urllib 會自動改用 GET 跟過去
+                with urllib.request.urlopen(req, timeout=60, context=ctx) as res:
+                    return {"status": res.status, "text": res.read().decode("utf-8", "replace")}
+            except urllib.error.HTTPError as e:
+                return {"status": e.code, "text": e.read().decode("utf-8", "replace")}
+            except Exception as e:  # noqa: BLE001
+                last = e
+                log.warning("連線失敗：%r", e)
+                cert_problem = isinstance(getattr(e, "reason", e), ssl.SSLCertVerificationError)
+                if not cert_problem:
+                    break  # 不是憑證問題，換憑證也沒用
+        return {"error": "無法連線：" + _describe(last)}
 
     # ---------- 備份 ----------
     def save_backup(self, text: str, filename: str) -> dict:
@@ -149,6 +199,8 @@ def main() -> None:
     if not web_index.exists():
         sys.exit(f"找不到畫面檔案：{web_index}")
 
+    log_path = setup_logging()
+    log.info("啟動，畫面：%s，資料：%s", web_index, data_dir())
     api = Api(data_dir() / "data.json", allow_any_url=bool(os.environ.get("HABIT_TRACKER_ALLOW_ANY_URL")))
     window = webview.create_window(
         "31天自律打卡本",

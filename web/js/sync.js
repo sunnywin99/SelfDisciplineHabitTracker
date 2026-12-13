@@ -49,7 +49,13 @@
     if (desktop) {
       // 由 Python 送出 HTTPS 請求到 Apps Script「桌面版用」部署作業
       const payload = JSON.stringify(Object.assign({ key: S.meta.gasKey }, body || {}));
-      const r = await window.pywebview.api.gas_post(S.meta.gasUrl, payload);
+      let r;
+      try {
+        r = await window.pywebview.api.gas_post(S.meta.gasUrl, payload);
+      } catch (err) {
+        const e = new Error('桌面程式內部錯誤：' + ((err && err.message) || err)); e.network = true; throw e;
+      }
+      if (!r) { const e = new Error('桌面程式沒有回應'); e.network = true; throw e; }
       if (r.error) { const e = new Error(r.error); e.network = true; throw e; }
       let data;
       try { data = JSON.parse(r.text); } catch {
@@ -103,7 +109,7 @@
         S.setMeta(desktop ? { gasKey: '', cursor: 0 } : { token: '', cursor: 0 });
         setState('loggedout', e.message);
       } else if (e instanceof TypeError || e.network || (gas && /network|網路|connect/i.test(e.message))) {
-        setState('offline', '無法連線到伺服器');
+        setState('offline', e.network ? e.message : '無法連線到伺服器（' + e.message + '）');
       } else {
         setState('error', e.message);
       }
